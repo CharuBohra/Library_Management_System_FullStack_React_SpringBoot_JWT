@@ -15,6 +15,8 @@ public interface SubscriptionMapper {
     @Mapping(target = "userName" , source = "user.fullName")
     @Mapping(target = "userEmail", source = "user.email")
     @Mapping(target = "planId" , source = "plan.id")
+    @Mapping(target = "isValid",expression = "java(subscription.isValid())")
+    @Mapping(target = "isExpired",expression = "java(subscription.isExpired())")
     SubscriptionDTO toDTO(Subscription subscription);
 
     @Mapping(target = "id", ignore = true)
