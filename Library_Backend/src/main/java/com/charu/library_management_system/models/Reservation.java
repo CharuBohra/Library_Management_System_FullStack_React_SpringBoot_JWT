@@ -7,6 +7,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 
 @Getter
 @Setter
@@ -70,5 +71,11 @@ public class Reservation {
         return status== ReservationStatus.AVAILABLE
                 && availableUntil!=null
                 && LocalDateTime.now().isAfter(availableUntil);
+    }
+
+    public long getHoursUntilExpiry(){
+        if(status!= ReservationStatus.AVAILABLE || availableUntil==null) return 0;
+        long hours = ChronoUnit.HOURS.between(LocalDateTime.now(),availableUntil);
+        return Math.max(hours,0);
     }
 }

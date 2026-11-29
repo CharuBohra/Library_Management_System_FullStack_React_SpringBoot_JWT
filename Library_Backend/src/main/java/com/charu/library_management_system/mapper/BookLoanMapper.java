@@ -17,6 +17,7 @@ public interface BookLoanMapper {
     @Mapping(target = "bookIsbn",source = "book.isbn")
     @Mapping(target = "bookAuthor",source = "book.author")
     @Mapping(target = "bookCoverImageUrl",source = "book.coverImageUrl")
+    @Mapping(target = "overdueDays",expression = "java(bookLoan.currentOverdueDays())")
     BookLoanDTO toDTO(BookLoan bookLoan);
 
     @Mapping(target = "id",source = "id")

@@ -6,8 +6,10 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.springframework.cglib.core.Local;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 
 @Getter
 @Setter
@@ -81,5 +83,17 @@ public class BookLoan {
     public boolean canRenew()
     {
         return status==BookLoanStatus.CHECKED_OUT && !isOverdue && renewalCount<maxRenewals  && !LocalDateTime.now().isAfter(dueDate);
+    }
+
+    public long getRemainingDays(){
+        if(returnDate != null || dueDate==null) return 0;
+        long days = ChronoUnit.DAYS.between(LocalDateTime.now(),dueDate);
+        return Math.max(days,0);
+    }
+
+    public int currentOverdueDays(){
+        if(returnDate!=null) return overdueDays==null?0:overdueDays;  //returned : keep its overdue value
+        if(dueDate==null || !LocalDateTime.now().isAfter(dueDate)) return 0; //not late
+        return (int) ChronoUnit.DAYS.between(dueDate,LocalDateTime.now());  //still out and late
     }
 }
