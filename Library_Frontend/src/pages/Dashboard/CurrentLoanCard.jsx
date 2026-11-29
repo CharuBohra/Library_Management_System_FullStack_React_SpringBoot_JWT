@@ -5,6 +5,17 @@ import { formatDate } from "../../utils/formatDate";
 import { Link } from "react-router";
 
 const CurrentLoanCard = ({ loan }) => {
+  const days = (n) => `${n} ${n === 1 ? "day" : "days"}`;
+  const getDueText = (loan) => {
+    if (loan.remainingDays > 0) return `${days(loan.remainingDays)} remaining`;
+    if (loan.overdueDays > 0) return `${days(loan.overdueDays)} overdue`;
+    return "Due today";
+  };
+
+  const displayStatus =
+    loan.status === "CHECKED_OUT" && loan.overdueDays > 0
+      ? "OVERDUE"
+      : loan.status;
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-6 border border-gray-200 rounded-2xl">
       <div className="flex items-center gap-4 flex-1 min-w-0">
@@ -25,12 +36,8 @@ const CurrentLoanCard = ({ loan }) => {
               <AccessTimeFilled sx={{ fontSize: 16 }} />
               <span>Due: {formatDate(loan.dueDate)}</span>
             </div>
-            <GetStatusChip status={loan.status} />
-            <Chip
-              label={`${loan.remainingDays > 0 ? loan.remainingDays : loan.overdueDays} days ${loan.remainingDays > 0 ? "remaining" : "overdue"}`}
-              size="small"
-              variant="outlined"
-            />
+            <GetStatusChip status={displayStatus} />
+            <Chip label={getDueText(loan)} size="small" variant="outlined" />
           </div>
         </div>
       </div>
