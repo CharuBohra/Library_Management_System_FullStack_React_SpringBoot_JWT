@@ -33,12 +33,12 @@ const PlanCard = ({ plan, currentPlanId }) => {
           {plan.maxBooksAllowed} books at once.
         </div>
         <div className="flex items-center gap-2 text-sm text-gray-700">
-          <Check sx={{ fontSize: 18, color: "#047857" }} /> Borrow up to Keep
-          each book {plan.maxDaysPerBook} days.
+          <Check sx={{ fontSize: 18, color: "#047857" }} /> Keep each book{" "}
+          {plan.maxDaysPerBook} days.
         </div>
         <div className="flex items-center gap-2 text-sm text-gray-700">
-          <Check sx={{ fontSize: 18, color: "#047857" }} /> Borrow up to Reserve
-          books and join queues.
+          <Check sx={{ fontSize: 18, color: "#047857" }} />
+          Reserve books and join queues.
         </div>
 
         <div className="mt-auto p-3">
@@ -50,6 +50,8 @@ const PlanCard = ({ plan, currentPlanId }) => {
               textTransform: "none",
               height: "50px",
               fontSize: "16px",
+              bgcolor: "#4F46E5",
+              "&:hover": { bgcolor: "#4338CA" },
             }}
           >
             {isCurrent ? "Current Plan" : `Choose ${plan.name}`}
