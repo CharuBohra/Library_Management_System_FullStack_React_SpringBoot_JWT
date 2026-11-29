@@ -77,7 +77,9 @@ const Dashboard = () => {
   const activeReservations = reservations.filter(
     (r) => r.status === "PENDING" || (r.status === "AVAILABLE" && !r.isExpired),
   );
-  const returnedLoans = loans.filter((l) => ["RETURNED"].includes(l.status));
+  const returnedLoans = loans
+    .filter((l) => ["RETURNED"].includes(l.status))
+    .sort((a, b) => new Date(b.returnDate) - new Date(a.returnDate));
   const unpaidFines = fines.filter(
     (f) => f.status !== "WAIVED" && f.amountOutstanding > 0,
   );

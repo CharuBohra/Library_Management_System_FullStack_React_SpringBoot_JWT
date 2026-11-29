@@ -11,6 +11,11 @@ const CurrentLoanCard = ({ loan }) => {
     if (loan.overdueDays > 0) return `${days(loan.overdueDays)} overdue`;
     return "Due today";
   };
+
+  const displayStatus =
+    loan.status === "CHECKED_OUT" && loan.overdueDays > 0
+      ? "OVERDUE"
+      : loan.status;
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-6 border border-gray-200 rounded-2xl">
       <div className="flex items-center gap-4 flex-1 min-w-0">
@@ -31,7 +36,7 @@ const CurrentLoanCard = ({ loan }) => {
               <AccessTimeFilled sx={{ fontSize: 16 }} />
               <span>Due: {formatDate(loan.dueDate)}</span>
             </div>
-            <GetStatusChip status={loan.status} />
+            <GetStatusChip status={displayStatus} />
             <Chip label={getDueText(loan)} size="small" variant="outlined" />
           </div>
         </div>
