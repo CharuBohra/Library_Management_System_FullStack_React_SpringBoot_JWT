@@ -29,7 +29,7 @@ const PlanCard = ({ plan, currentPlanId }) => {
           </span>
         </div>
         <div className="flex items-center gap-2 text-sm text-gray-700">
-          <Check sx={{ fontSize: 18, color: "#047857" }} /> Borrow up to{" "}
+          <Check sx={{ fontSize: 18, color: "#047857" }} />{" "}
           {plan.maxBooksAllowed} books at once.
         </div>
         <div className="flex items-center gap-2 text-sm text-gray-700">

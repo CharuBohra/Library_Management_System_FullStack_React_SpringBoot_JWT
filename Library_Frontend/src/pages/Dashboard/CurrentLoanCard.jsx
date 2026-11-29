@@ -5,6 +5,12 @@ import { formatDate } from "../../utils/formatDate";
 import { Link } from "react-router";
 
 const CurrentLoanCard = ({ loan }) => {
+  const days = (n) => `${n} ${n === 1 ? "day" : "days"}`;
+  const getDueText = (loan) => {
+    if (loan.remainingDays > 0) return `${days(loan.remainingDays)} remaining`;
+    if (loan.overdueDays > 0) return `${days(loan.overdueDays)} overdue`;
+    return "Due today";
+  };
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-6 border border-gray-200 rounded-2xl">
       <div className="flex items-center gap-4 flex-1 min-w-0">
@@ -26,11 +32,7 @@ const CurrentLoanCard = ({ loan }) => {
               <span>Due: {formatDate(loan.dueDate)}</span>
             </div>
             <GetStatusChip status={loan.status} />
-            <Chip
-              label={`${loan.remainingDays > 0 ? loan.remainingDays : loan.overdueDays} days ${loan.remainingDays > 0 ? "remaining" : "overdue"}`}
-              size="small"
-              variant="outlined"
-            />
+            <Chip label={getDueText(loan)} size="small" variant="outlined" />
           </div>
         </div>
       </div>
