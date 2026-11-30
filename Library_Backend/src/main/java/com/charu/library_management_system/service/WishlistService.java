@@ -11,5 +11,7 @@ public interface WishlistService {
 
     void removeFromWishlist(Long bookId);
 
+    boolean isInWishlist(Long bookId);
+
     PageResponseDTO<WishlistDTO> getMyWishlist(int page , int size);
 }
