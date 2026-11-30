@@ -19,3 +19,8 @@ export const removeFromWishlist = async (bookId) => {
   const response = await api.delete(`/api/wishlist/remove/${bookId}`);
   return response.data;
 };
+
+export const isInWishlist = async (bookId) => {
+  const response = await api.get(`/api/wishlist/contains/${bookId}`);
+  return response.data;
+};
