@@ -3,12 +3,14 @@ import PageContainer from "../components/PageContainer";
 import WishlistCard from "./WishlistCard";
 import PageHeader from "../components/PageHeader";
 import { ArrowBack, Favorite } from "@mui/icons-material";
-import { getMyWishlist } from "../../api/wishlistApi";
+import { getMyWishlist, removeFromWishlist } from "../../api/wishlistApi";
 import { getErrorMessage } from "../../utils/getErrorMessage";
 import { Link } from "react-router";
 import { useEffect } from "react";
 
 const Wishlist = () => {
+  const [removingId, setRemovingId] = useState(null);
+  const [actionError, setActionError] = useState(null);
   const [reloadCount, setReloadCount] = useState(0);
   const [result, setResult] = useState({
     key: null,
@@ -51,12 +53,20 @@ const Wishlist = () => {
   const loading = result.key !== requestKey;
   const items = result.items;
 
-  const handleRemove = (bookId) => {
-    setResult((prev) => ({
-      ...prev,
-      items: prev.items.filter((item) => item.book.id !== bookId),
-    }));
-    console.log("DELETE /api/wishlist/remove/" + bookId);
+  const handleRemove = async (bookId) => {
+    setRemovingId(bookId);
+    setActionError(null);
+    try {
+      await removeFromWishlist(bookId);
+      setResult((prev) => ({
+        ...prev,
+        items: prev.items.filter((item) => item.book.id !== bookId),
+      }));
+    } catch (error) {
+      setActionError(getErrorMessage(error));
+    } finally {
+      setRemovingId(null);
+    }
   };
 
   const renderWishlist = () => {
@@ -105,15 +115,26 @@ const Wishlist = () => {
       );
     }
     return (
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-5">
-        {items.map((myWishlist) => (
-          <WishlistCard
-            key={myWishlist.id}
-            wishlistItem={myWishlist}
-            onRemove={handleRemove}
-          />
-        ))}
-      </div>
+      <>
+        {actionError && (
+          <div
+            role="alert"
+            className="p-6 rounded-xl bg-red-50 text-red-700 text-center border border-red-700 flex flex-col items-center gap-3"
+          >
+            <p className="text-red-700 font-semibold">{actionError}</p>
+          </div>
+        )}
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-5">
+          {items.map((myWishlist) => (
+            <WishlistCard
+              key={myWishlist.id}
+              wishlistItem={myWishlist}
+              onRemove={handleRemove}
+              removingId={removingId}
+            />
+          ))}
+        </div>
+      </>
     );
   };
   return (
