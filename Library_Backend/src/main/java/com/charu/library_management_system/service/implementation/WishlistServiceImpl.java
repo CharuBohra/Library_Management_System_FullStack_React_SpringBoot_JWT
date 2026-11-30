@@ -79,6 +79,13 @@ public class WishlistServiceImpl implements WishlistService {
     }
 
     @Override
+    public boolean isInWishlist(Long bookId) {
+        UserDTO userDTO = userService.getCurrentUser();
+
+        return wishlistRepository.existsByUserIdAndBookId(userDTO.getId(),bookId);
+    }
+
+    @Override
     public PageResponseDTO<WishlistDTO> getMyWishlist(int page, int size) {
 
         UserDTO user = userService.getCurrentUser();

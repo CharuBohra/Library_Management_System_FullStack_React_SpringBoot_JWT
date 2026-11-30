@@ -4,7 +4,7 @@ import { useNavigate } from "react-router";
 import { Favorite } from "@mui/icons-material";
 import BookCover from "../components/BookCover";
 
-const WishlistCard = ({ wishlistItem, onRemove }) => {
+const WishlistCard = ({ wishlistItem, onRemove, removingId }) => {
   const navigate = useNavigate();
   const isAvailable = wishlistItem.book.availableCopies > 0;
   return (
@@ -27,8 +27,9 @@ const WishlistCard = ({ wishlistItem, onRemove }) => {
         <button
           aria-label={`Remove ${wishlistItem.book.title} from Wishlist`}
           onClick={() => onRemove(wishlistItem.book.id)}
+          disabled={removingId === wishlistItem.book.id}
           className="absolute top-6 right-6 w-10 h-10 rounded-full bg-white shadow-md flex items-center 
-          justify-center text-pink-600 hover:bg-pink-50"
+          justify-center text-pink-600 hover:bg-pink-50 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Favorite sx={{ fontSize: 20 }} />
         </button>

@@ -1,6 +1,10 @@
 import { Link, useParams } from "react-router";
 import PageContainer from "../components/PageContainer";
-import { ArrowBack, FavoriteBorderOutlined } from "@mui/icons-material";
+import {
+  ArrowBack,
+  Favorite,
+  FavoriteBorderOutlined,
+} from "@mui/icons-material";
 import {
   Box,
   Button,
@@ -20,6 +24,11 @@ import { getBookById } from "../../api/bookApi";
 import { getErrorMessage } from "../../utils/getErrorMessage";
 import { getBookReviews } from "../../api/bookReviewApi";
 import { getActiveSubscription } from "../../api/subscriptionApi";
+import {
+  addToWishlist,
+  isInWishlist,
+  removeFromWishlist,
+} from "../../api/wishlistApi";
 
 const BookDetails = () => {
   const { id } = useParams();
@@ -27,6 +36,9 @@ const BookDetails = () => {
   const [reviews, setReviews] = useState([]);
   const [subscription, setSubscription] = useState(null);
   const [pickedDays, setPickedDays] = useState(null);
+  const [inWishlist, setInWishlist] = useState(false);
+  const [wishlistBusy, setWishlistBusy] = useState(false);
+  const [wishlistError, setWishlistError] = useState(null);
   const [result, setResult] = useState({
     key: null,
     book: null,
@@ -121,6 +133,43 @@ const BookDetails = () => {
       ignore = true;
     };
   }, []);
+
+  useEffect(() => {
+    let ignore = false;
+    const load = async () => {
+      try {
+        const data = await isInWishlist(id);
+        if (!ignore) {
+          setInWishlist(data);
+        }
+      } catch {
+        if (!ignore) {
+          setInWishlist(false);
+        }
+      }
+    };
+    load();
+    return () => {
+      ignore = true;
+    };
+  }, [id]);
+
+  const handleToggleWishlist = async () => {
+    setWishlistBusy(true);
+    setWishlistError(null);
+    try {
+      if (inWishlist) {
+        await removeFromWishlist(id);
+      } else {
+        await addToWishlist(id);
+      }
+      setInWishlist((prev) => !prev);
+    } catch (error) {
+      setWishlistError(getErrorMessage(error));
+    } finally {
+      setWishlistBusy(false);
+    }
+  };
 
   const maxDays = subscription?.maxDaysPerBook ?? 14;
 
@@ -409,8 +458,12 @@ const BookDetails = () => {
                       <Button
                         variant="outlined"
                         fullWidth
-                        // onClick={() => handleBorrowBook()}
-                        startIcon={<FavoriteBorderOutlined />}
+                        onClick={handleToggleWishlist}
+                        disabled={wishlistBusy}
+                        startIcon={
+                          inWishlist ? <Favorite /> : <FavoriteBorderOutlined />
+                        }
+                        color={inWishlist ? "error" : "primary"}
                         sx={{
                           height: "50px",
                           bgcolor: "white",
@@ -422,8 +475,13 @@ const BookDetails = () => {
                           },
                         }}
                       >
-                        Add to Wishlist
+                        {inWishlist ? "In your Wishlist" : "Add to Wishlist"}
                       </Button>
+                      {wishlistError && (
+                        <p className="text-sm text-red-700 mt-2">
+                          {wishlistError}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>

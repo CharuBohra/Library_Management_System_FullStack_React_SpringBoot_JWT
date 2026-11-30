@@ -39,4 +39,9 @@ public class WishlistController {
         PageResponseDTO<WishlistDTO> myWishlist = wishlistService.getMyWishlist(page,size);
         return ResponseEntity.ok(myWishlist);
     }
+
+    @GetMapping("/contains/{bookId}")
+    public ResponseEntity<Boolean> isInWishlist(@PathVariable("bookId") Long bookId){
+        return ResponseEntity.ok(wishlistService.isInWishlist(bookId));
+    }
 }
