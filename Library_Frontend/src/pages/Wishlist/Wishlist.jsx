@@ -7,14 +7,17 @@ import { getMyWishlist, removeFromWishlist } from "../../api/wishlistApi";
 import { getErrorMessage } from "../../utils/getErrorMessage";
 import { Link } from "react-router";
 import { useEffect } from "react";
+import { createReservation, getMyReservations } from "../../api/reservationApi";
 
 const Wishlist = () => {
   const [removingId, setRemovingId] = useState(null);
+  const [reservingBookId, setReservingBookId] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [reloadCount, setReloadCount] = useState(0);
   const [result, setResult] = useState({
     key: null,
-    items: [],
+    wishlist: [],
+    reservations: [],
     error: null,
   });
   const requestKey = `${reloadCount}`;
@@ -23,14 +26,20 @@ const Wishlist = () => {
     let ignore = false;
     const load = async () => {
       try {
-        const data = await getMyWishlist({
-          page: 0,
-          size: 50,
-        });
+        const [wishlistPage, reservationsPage] = await Promise.all([
+          getMyWishlist({
+            page: 0,
+            size: 50,
+          }),
+          getMyReservations({ activeOnly: true, size: 50 }).catch(() => ({
+            content: [],
+          })),
+        ]);
         if (!ignore) {
           setResult({
             key: requestKey,
-            items: data,
+            wishlist: wishlistPage,
+            reservations: reservationsPage.content,
             error: null,
           });
         }
@@ -38,7 +47,8 @@ const Wishlist = () => {
         if (!ignore) {
           setResult({
             key: requestKey,
-            items: [],
+            wishlist: [],
+            reservations: [],
             error: getErrorMessage(error),
           });
         }
@@ -51,7 +61,9 @@ const Wishlist = () => {
   }, [requestKey]);
 
   const loading = result.key !== requestKey;
-  const items = result.items;
+  const wishlist = result.wishlist;
+
+  const reservedBookIds = new Set(result.reservations.map((r) => r.bookId));
 
   const handleRemove = async (bookId) => {
     setRemovingId(bookId);
@@ -60,12 +72,28 @@ const Wishlist = () => {
       await removeFromWishlist(bookId);
       setResult((prev) => ({
         ...prev,
-        items: prev.items.filter((item) => item.book.id !== bookId),
+        wishlist: prev.wishlist.filter((item) => item.book.id !== bookId),
       }));
     } catch (error) {
       setActionError(getErrorMessage(error));
     } finally {
       setRemovingId(null);
+    }
+  };
+
+  const handleReserve = async (bookId) => {
+    setReservingBookId(bookId);
+    setActionError(null);
+    try {
+      const reservation = await createReservation(bookId);
+      setResult((prev) => ({
+        ...prev,
+        reservations: [...prev.reservations, reservation],
+      }));
+    } catch (error) {
+      setActionError(getErrorMessage(error));
+    } finally {
+      setReservingBookId(null);
     }
   };
 
@@ -83,7 +111,7 @@ const Wishlist = () => {
       return (
         <div
           role="alert"
-          className="p-6 rounded-xl bg-red-50 text-red-700 text-center border border-red-700 flex flex-col items-center gap-3"
+          className="p-6 mb-5 rounded-xl bg-red-50 text-red-700 text-center border border-red-700 flex flex-col items-center gap-3"
         >
           <p className="text-red-700 font-semibold">{result.error}</p>
           <button
@@ -98,7 +126,7 @@ const Wishlist = () => {
     }
 
     // 3.no data
-    if (items.length === 0) {
+    if (wishlist.length === 0) {
       return (
         <div className="flex flex-col flex-1 items-center gap-4 text-indigo-500">
           <p className="p-8 text-center text-gray-500">
@@ -119,18 +147,21 @@ const Wishlist = () => {
         {actionError && (
           <div
             role="alert"
-            className="p-6 rounded-xl bg-red-50 text-red-700 text-center border border-red-700 flex flex-col items-center gap-3"
+            className="p-6 rounded-xl bg-red-50 text-red-700 text-center border border-red-700 flex flex-col items-center gap-3 mb-5"
           >
             <p className="text-red-700 font-semibold">{actionError}</p>
           </div>
         )}
         <div className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-5">
-          {items.map((myWishlist) => (
+          {wishlist.map((myWishlist) => (
             <WishlistCard
               key={myWishlist.id}
               wishlistItem={myWishlist}
               onRemove={handleRemove}
               removingId={removingId}
+              onReserve={handleReserve}
+              isReserved={reservedBookIds.has(myWishlist.book.id)}
+              reservingBookId={reservingBookId}
             />
           ))}
         </div>
@@ -143,8 +174,8 @@ const Wishlist = () => {
         <PageHeader
           title="My Wishlist"
           subtitle={
-            !loading && items.length > 0
-              ? `${items.length} ${items.length === 1 ? "book" : "books"} saved for later `
+            !loading && wishlist.length > 0
+              ? `${wishlist.length} ${wishlist.length === 1 ? "book" : "books"} saved for later `
               : undefined
           }
           icon={<Favorite sx={{ fontSize: 36, color: "#4F46E5" }} />}
