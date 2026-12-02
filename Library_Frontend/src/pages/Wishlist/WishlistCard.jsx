@@ -4,9 +4,17 @@ import { useNavigate } from "react-router";
 import { Favorite } from "@mui/icons-material";
 import BookCover from "../components/BookCover";
 
-const WishlistCard = ({ wishlistItem, onRemove, removingId }) => {
+const WishlistCard = ({
+  wishlistItem,
+  onRemove,
+  removingId,
+  onReserve,
+  isReserved,
+  reservingBookId,
+}) => {
   const navigate = useNavigate();
   const isAvailable = wishlistItem.book.availableCopies > 0;
+  const isReservingThis = reservingBookId === wishlistItem.book.id;
   return (
     <div
       className="bg-white rounded-xl shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-2
@@ -64,7 +72,12 @@ const WishlistCard = ({ wishlistItem, onRemove, removingId }) => {
         <Button
           variant={isAvailable ? "contained" : "outlined"}
           fullWidth
-          //   onClick={() => handleReserveAgain()}
+          onClick={() =>
+            isAvailable
+              ? navigate(`/books/${wishlistItem.book.id}`)
+              : onReserve(wishlistItem.book.id)
+          }
+          disabled={!isAvailable && (isReservingThis || isReserved)}
           sx={{
             height: "50px",
             textTransform: "none",
@@ -86,9 +99,16 @@ const WishlistCard = ({ wishlistItem, onRemove, removingId }) => {
                     //   bgcolor: "rgba(102,126,234,0.05)",
                   },
                 }),
+            "&.Mui-disabled": { bgcolor: "#EEF2FF", color: "#A5B4FC" },
           }}
         >
-          {isAvailable ? "Borrow" : "Reserve"}
+          {isAvailable
+            ? "Borrow"
+            : isReservingThis
+              ? "Reserving..."
+              : isReserved
+                ? "Reserved"
+                : "Reserve book"}
         </Button>
       </div>
     </div>
