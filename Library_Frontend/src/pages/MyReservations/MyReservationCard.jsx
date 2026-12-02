@@ -14,7 +14,7 @@ import { Button, Divider } from "@mui/material";
 import { useNavigate } from "react-router";
 import { formatDate, formatDateTime } from "../../utils/formatDate";
 
-const MyReservationCard = ({ reservation }) => {
+const MyReservationCard = ({ reservation, onCancel, cancellingId }) => {
   const navigate = useNavigate();
 
   const statusColors = getStatusColor(reservation.status);
@@ -33,6 +33,8 @@ const MyReservationCard = ({ reservation }) => {
 
     return icons[status] || <AccessAlarm className={iconClass} />;
   };
+
+  const isCancelling = cancellingId === reservation.id;
 
   const handleReserveAgain = () => {
     console.log("Reserve Again - BookId ", reservation.bookId);
@@ -162,6 +164,8 @@ const MyReservationCard = ({ reservation }) => {
               variant="outlined"
               fullWidth
               color="error"
+              onClick={() => onCancel(reservation.id)}
+              disabled={isCancelling}
               startIcon={<Close />}
               sx={{
                 height: "50px",
@@ -175,7 +179,7 @@ const MyReservationCard = ({ reservation }) => {
                 // },
               }}
             >
-              Cancel Reservation
+              {isCancelling ? "Cancelling..." : "Cancel Reservation"}
             </Button>
           )}
           {isFulfilled && (

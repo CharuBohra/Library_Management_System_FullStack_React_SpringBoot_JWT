@@ -6,11 +6,13 @@ import MyReservationCard from "./MyReservationCard";
 import PageContainer from "../components/PageContainer";
 import PageHeader from "../components/PageHeader";
 import { useEffect } from "react";
-import { getMyReservations } from "../../api/reservationApi";
+import { cancelReservation, getMyReservations } from "../../api/reservationApi";
 import { getErrorMessage } from "../../utils/getErrorMessage";
 
 const MyReservations = () => {
   const [activeTab, setActiveTab] = useState("ALL");
+  const [cancellingId, setCancellingId] = useState(null);
+  const [actionError, setActionError] = useState(null);
   const [reloadCount, setReloadCount] = useState(0);
   const [result, setResult] = useState({
     key: null,
@@ -50,6 +52,25 @@ const MyReservations = () => {
       ignore = true;
     };
   }, [requestKey]);
+
+  const handleCancel = async (reservationId) => {
+    if (!window.confirm("Cancel this reservation?")) return;
+    setCancellingId(reservationId);
+    setActionError(null);
+    try {
+      const updated = await cancelReservation(reservationId);
+      setResult((prev) => ({
+        ...prev,
+        reservations: prev.reservations.map((r) =>
+          r.id === updated.id ? updated : r,
+        ),
+      }));
+    } catch (error) {
+      setActionError(getErrorMessage(error));
+    } finally {
+      setCancellingId(null);
+    }
+  };
 
   const loading = result.key !== requestKey;
   const currentTab = tabs.find((t) => t.value === activeTab);
@@ -103,11 +124,26 @@ const MyReservations = () => {
       );
     }
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {visibleReservations.map((reservation) => (
-          <MyReservationCard key={reservation.id} reservation={reservation} />
-        ))}
-      </div>
+      <>
+        {actionError && (
+          <div
+            role="alert"
+            className="p-6 rounded-xl bg-red-50 text-red-700 text-center border border-red-700 flex flex-col items-center gap-3 mb-5"
+          >
+            <p className="text-red-700 font-semibold">{actionError}</p>
+          </div>
+        )}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {visibleReservations.map((reservation) => (
+            <MyReservationCard
+              key={reservation.id}
+              reservation={reservation}
+              onCancel={handleCancel}
+              cancellingId={cancellingId}
+            />
+          ))}
+        </div>
+      </>
     );
   };
   return (
