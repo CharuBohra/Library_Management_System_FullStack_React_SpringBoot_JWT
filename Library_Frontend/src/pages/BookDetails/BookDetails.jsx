@@ -29,6 +29,7 @@ import {
   isInWishlist,
   removeFromWishlist,
 } from "../../api/wishlistApi";
+import { createReservation, getMyReservations } from "../../api/reservationApi";
 
 const BookDetails = () => {
   const { id } = useParams();
@@ -39,6 +40,9 @@ const BookDetails = () => {
   const [inWishlist, setInWishlist] = useState(false);
   const [wishlistBusy, setWishlistBusy] = useState(false);
   const [wishlistError, setWishlistError] = useState(null);
+  const [reserveBusy, setReserveBusy] = useState(false);
+  const [reserveError, setReserveError] = useState(null);
+  const [activeReservation, setActiveReservation] = useState(null);
   const [result, setResult] = useState({
     key: null,
     book: null,
@@ -154,6 +158,31 @@ const BookDetails = () => {
     };
   }, [id]);
 
+  useEffect(() => {
+    let ignore = false;
+    const load = async () => {
+      try {
+        const data = await getMyReservations({
+          activeOnly: true,
+          bookId: id,
+          size: 1,
+        });
+        const reservation = data.content[0] ?? null;
+        if (!ignore) {
+          setActiveReservation(reservation);
+        }
+      } catch {
+        if (!ignore) {
+          setActiveReservation(null);
+        }
+      }
+    };
+    load();
+    return () => {
+      ignore = true;
+    };
+  }, [id]);
+
   const handleToggleWishlist = async () => {
     setWishlistBusy(true);
     setWishlistError(null);
@@ -170,6 +199,22 @@ const BookDetails = () => {
       setWishlistBusy(false);
     }
   };
+
+  const handleReservation = async () => {
+    setReserveBusy(true);
+    setReserveError(null);
+    try {
+      const reservation = await createReservation(id);
+      setActiveReservation(reservation);
+    } catch (error) {
+      setReserveError(getErrorMessage(error));
+    } finally {
+      setReserveBusy(false);
+    }
+  };
+
+  const isReserved = activeReservation !== null;
+  const isReadyForPickup = activeReservation?.status === "AVAILABLE";
 
   const maxDays = subscription?.maxDaysPerBook ?? 14;
 
@@ -388,72 +433,134 @@ const BookDetails = () => {
                       </div>
                     </div>
                   </div>
+                  {book.availableCopies === 0 && (
+                    <p className="text-sm text-gray-500 mt-3">
+                      All copies are on loan. Reserve to join the queue.
+                    </p>
+                  )}
                   <div className="flex flex-row gap-4 text-sm text-gray-900 mt-3 w-full">
-                    <div className="flex items-center gap-2 md:w-64">
-                      <InputLabel
-                        sx={{ overflow: "visible", fontSize: "0.85rem" }}
-                      >
-                        Borrow for
-                      </InputLabel>
-                      <FormControl fullWidth>
-                        <InputLabel id="checkout-days-label">
-                          Borrow for
-                        </InputLabel>
-                        <Select
-                          labelId="checkout-days-label"
-                          id="checkout-days-select"
-                          value={checkoutDays}
-                          label="Borrow for"
-                          inputProps={{ "aria-label": "Checkout Days" }}
-                          onChange={(e) =>
-                            setPickedDays(Number(e.target.value))
-                          }
-                          sx={{
-                            fontSize: "0.875rem", // 14px, same as text-sm
-                            fontFamily: "inherit", // use the page font instead of Roboto
-                            color: "#374151", // text-gray-700
-                          }}
-                          MenuProps={{
-                            slotProps: {
-                              paper: {
-                                sx: {
-                                  "&. MuiMenuItem-root": {
-                                    fontSize: "0.875rem", // 14px, same as text-sm
-                                    fontFamily: "inherit",
-                                    color: "#374151",
+                    {book.availableCopies > 0 ? (
+                      <>
+                        <div className="flex items-center gap-2 md:w-64">
+                          <InputLabel
+                            sx={{ overflow: "visible", fontSize: "0.85rem" }}
+                          >
+                            Borrow for
+                          </InputLabel>
+                          <FormControl fullWidth>
+                            <InputLabel id="checkout-days-label">
+                              Borrow for
+                            </InputLabel>
+                            <Select
+                              labelId="checkout-days-label"
+                              id="checkout-days-select"
+                              value={checkoutDays}
+                              label="Borrow for"
+                              inputProps={{ "aria-label": "Checkout Days" }}
+                              onChange={(e) =>
+                                setPickedDays(Number(e.target.value))
+                              }
+                              sx={{
+                                fontSize: "0.875rem", // 14px, same as text-sm
+                                fontFamily: "inherit", // use the page font instead of Roboto
+                                color: "#374151", // text-gray-700
+                              }}
+                              MenuProps={{
+                                slotProps: {
+                                  paper: {
+                                    sx: {
+                                      "& .MuiMenuItem-root": {
+                                        fontSize: "0.875rem", // 14px, same as text-sm
+                                        fontFamily: "inherit",
+                                        color: "#374151",
+                                      },
+                                    },
                                   },
                                 },
+                              }}
+                            >
+                              {dayOptions.map((d) => (
+                                <MenuItem key={d} value={d}>
+                                  {d} days {d === maxDays ? "(plan max)" : ""}
+                                </MenuItem>
+                              ))}
+                            </Select>
+                          </FormControl>
+                        </div>
+                        <div className="md:w-48">
+                          <Button
+                            variant="contained"
+                            fullWidth
+                            // onClick={() => handleBorrowBook()}
+                            sx={{
+                              height: "50px",
+                              bgcolor: "#4F46E5",
+                              textTransform: "none",
+                              fontWeight: 600,
+                              "&:hover": {
+                                bgcolor: "#4338CA",
+                                //   bgcolor: "rgba(102,126,234,0.05)",
                               },
+                            }}
+                          >
+                            Borrow this book
+                          </Button>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="md:w-48">
+                        <Button
+                          variant="contained"
+                          fullWidth
+                          onClick={handleReservation}
+                          disabled={reserveBusy || isReserved}
+                          sx={{
+                            height: "50px",
+                            bgcolor: "#4F46E5",
+                            textTransform: "none",
+                            fontWeight: 600,
+                            "&:hover": {
+                              bgcolor: "#4338CA",
+                              //   bgcolor: "rgba(102,126,234,0.05)",
+                            },
+                            "&.Mui-disabled": {
+                              bgcolor: "#C7D2FE", // light indigo
+                              color: "white",
                             },
                           }}
                         >
-                          {dayOptions.map((d) => (
-                            <MenuItem key={d} value={d}>
-                              {d} days {d === maxDays ? "(plan max)" : ""}
-                            </MenuItem>
-                          ))}
-                        </Select>
-                      </FormControl>
-                    </div>
-                    <div className="md:w-48">
-                      <Button
-                        variant="contained"
-                        fullWidth
-                        // onClick={() => handleBorrowBook()}
-                        sx={{
-                          height: "50px",
-                          bgcolor: "#4F46E5",
-                          textTransform: "none",
-                          fontWeight: 600,
-                          "&:hover": {
-                            bgcolor: "#4338CA",
-                            //   bgcolor: "rgba(102,126,234,0.05)",
-                          },
-                        }}
-                      >
-                        Borrow this book
-                      </Button>
-                    </div>
+                          {reserveBusy
+                            ? "Reserving..."
+                            : isReadyForPickup
+                              ? "Ready for pickup"
+                              : isReserved
+                                ? "Reserved"
+                                : "Reserve this book"}
+                        </Button>
+                        {isReserved && (
+                          <div
+                            role="status"
+                            className={
+                              "text-sm p-3 rounded-lg border text-green-700 border-green-700 bg-green-50 mt-3"
+                            }
+                          >
+                            {isReadyForPickup
+                              ? "Your copy is ready. Collect it from the library."
+                              : `You are #${activeReservation.queuePosition} in the queue`}
+                          </div>
+                        )}
+                        {reserveError && (
+                          <div
+                            role="alert"
+                            className={
+                              "text-sm p-3 rounded-lg border text-red-700 border-red-700 bg-red-50 mt-3"
+                            }
+                          >
+                            {reserveError}
+                          </div>
+                        )}
+                      </div>
+                    )}
                     <div className="md:w-48">
                       <Button
                         variant="outlined"
