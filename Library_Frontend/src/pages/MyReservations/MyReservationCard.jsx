@@ -14,7 +14,13 @@ import { Button, Divider } from "@mui/material";
 import { useNavigate } from "react-router";
 import { formatDate, formatDateTime } from "../../utils/formatDate";
 
-const MyReservationCard = ({ reservation, onCancel, cancellingId }) => {
+const MyReservationCard = ({
+  reservation,
+  onCancel,
+  cancellingId,
+  onReserveAgain,
+  reservingId,
+}) => {
   const navigate = useNavigate();
 
   const statusColors = getStatusColor(reservation.status);
@@ -35,10 +41,7 @@ const MyReservationCard = ({ reservation, onCancel, cancellingId }) => {
   };
 
   const isCancelling = cancellingId === reservation.id;
-
-  const handleReserveAgain = () => {
-    console.log("Reserve Again - BookId ", reservation.bookId);
-  };
+  const isReserving = reservingId === reservation.id;
   return (
     <div
       className="bg-white rounded-xl shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1
@@ -208,7 +211,8 @@ const MyReservationCard = ({ reservation, onCancel, cancellingId }) => {
               variant="contained"
               fullWidth
               startIcon={<Replay />}
-              onClick={() => handleReserveAgain()}
+              onClick={() => onReserveAgain(reservation)}
+              disabled={isReserving}
               sx={{
                 height: "50px",
                 bgcolor: "#4F46E5",
@@ -220,7 +224,7 @@ const MyReservationCard = ({ reservation, onCancel, cancellingId }) => {
                 },
               }}
             >
-              Reserve Again
+              {isReserving ? "Reserving..." : "Reserve again"}
             </Button>
           )}
         </div>

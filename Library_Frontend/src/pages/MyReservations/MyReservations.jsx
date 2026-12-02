@@ -6,12 +6,17 @@ import MyReservationCard from "./MyReservationCard";
 import PageContainer from "../components/PageContainer";
 import PageHeader from "../components/PageHeader";
 import { useEffect } from "react";
-import { cancelReservation, getMyReservations } from "../../api/reservationApi";
+import {
+  cancelReservation,
+  createReservation,
+  getMyReservations,
+} from "../../api/reservationApi";
 import { getErrorMessage } from "../../utils/getErrorMessage";
 
 const MyReservations = () => {
   const [activeTab, setActiveTab] = useState("ALL");
   const [cancellingId, setCancellingId] = useState(null);
+  const [reservingId, setReservingId] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [reloadCount, setReloadCount] = useState(0);
   const [result, setResult] = useState({
@@ -69,6 +74,19 @@ const MyReservations = () => {
       setActionError(getErrorMessage(error));
     } finally {
       setCancellingId(null);
+    }
+  };
+
+  const handleReserveAgain = async (reservation) => {
+    setReservingId(reservation.id);
+    setActionError(null);
+    try {
+      await createReservation(reservation.bookId);
+      setReloadCount((c) => c + 1);
+    } catch (error) {
+      setActionError(getErrorMessage(error));
+    } finally {
+      setReservingId(null);
     }
   };
 
@@ -140,6 +158,8 @@ const MyReservations = () => {
               reservation={reservation}
               onCancel={handleCancel}
               cancellingId={cancellingId}
+              onReserveAgain={handleReserveAgain}
+              reservingId={reservingId}
             />
           ))}
         </div>
