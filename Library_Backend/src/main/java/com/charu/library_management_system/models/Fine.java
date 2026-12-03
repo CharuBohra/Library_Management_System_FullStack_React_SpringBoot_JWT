@@ -16,7 +16,11 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
-@Table(name = "fines")
+@Table(name = "fines",
+uniqueConstraints = @UniqueConstraint(
+        name = "uk_fine_loan_type",
+        columnNames = {"book_loan_id","type"}
+))
 public class Fine {
 
     @Id
