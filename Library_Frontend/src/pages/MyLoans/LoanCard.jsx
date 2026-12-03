@@ -16,7 +16,16 @@ import {
 import { formatDate } from "../../utils/formatDate";
 import { Link } from "react-router";
 
-const LoanCard = ({ loan }) => {
+const LoanCard = ({
+  loan,
+  returningId,
+  renewingId,
+  onReturn,
+  onRenew,
+  renewDays,
+}) => {
+  const isReturning = loan.id === returningId;
+  const isRenewing = loan.id === renewingId;
   return (
     <Card>
       <CardContent sx={{ p: 3 }}>
@@ -176,6 +185,8 @@ const LoanCard = ({ loan }) => {
             !loan.returnDate && (
               <Button
                 variant="outlined"
+                onClick={() => onReturn(loan.id)}
+                disabled={isReturning || isRenewing}
                 sx={{
                   textTransform: "none",
                   fontWeight: 600,
@@ -188,9 +199,29 @@ const LoanCard = ({ loan }) => {
                   },
                 }}
               >
-                Return Book
+                {isReturning ? "Returning..." : "Return Book"}
               </Button>
             )}
+          {loan.canRenew && (
+            <Button
+              variant="outlined"
+              disabled={isRenewing || isReturning}
+              onClick={() => onRenew(loan.id)}
+              sx={{
+                textTransform: "none",
+                fontWeight: 600,
+                borderColor: "#667eea",
+                color: "#667eea",
+                transition: "all 0.3s",
+                "&:hover": {
+                  transform: "translateY(-2px)",
+                  borderColor: "#764ba2",
+                },
+              }}
+            >
+              {isRenewing ? "Renewing..." : `Renew (+${renewDays} days)`}
+            </Button>
+          )}
         </Box>
       </CardContent>
     </Card>
