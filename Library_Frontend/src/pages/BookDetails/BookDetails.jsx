@@ -20,9 +20,15 @@ import {
 import { formatDate } from "../../utils/formatDate";
 import { useState } from "react";
 import { useEffect } from "react";
+import { useAuth } from "../../hooks/useAuth";
 import { getBookById } from "../../api/bookApi";
 import { getErrorMessage } from "../../utils/getErrorMessage";
-import { getBookReviews } from "../../api/bookReviewApi";
+import {
+  createReview,
+  deleteReview,
+  getBookReviews,
+  updateReview,
+} from "../../api/bookReviewApi";
 import { getActiveSubscription } from "../../api/subscriptionApi";
 import {
   addToWishlist,
@@ -31,22 +37,35 @@ import {
 } from "../../api/wishlistApi";
 import { createReservation, getMyReservations } from "../../api/reservationApi";
 import { checkoutBook, getMyLoans } from "../../api/loanApi";
+import ReviewDialog from "./ReviewDialog";
 
 const BookDetails = () => {
   const { id } = useParams();
+  const { user } = useAuth();
   const [reloadCount, setReloadCount] = useState(0);
   const [reviews, setReviews] = useState([]);
   const [subscription, setSubscription] = useState(null);
   const [pickedDays, setPickedDays] = useState(null);
+
   const [inWishlist, setInWishlist] = useState(false);
   const [wishlistBusy, setWishlistBusy] = useState(false);
   const [wishlistError, setWishlistError] = useState(null);
+
   const [reserveBusy, setReserveBusy] = useState(false);
   const [reserveError, setReserveError] = useState(null);
+
   const [activeReservation, setActiveReservation] = useState(null);
   const [activeLoan, setActiveLoan] = useState(null);
+  const [canReview, setCanReview] = useState(false);
+
   const [borrowBusy, setBorrowBusy] = useState(false);
   const [borrowError, setBorrowError] = useState(null);
+
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [reviewError, setReviewError] = useState(null);
+  const [editingReview, setEditingReview] = useState(null);
+  const [deleteError, setDeleteError] = useState(null);
   const [result, setResult] = useState({
     key: null,
     book: null,
@@ -54,6 +73,8 @@ const BookDetails = () => {
     error: null,
   });
   const requestKey = `${id} | ${reloadCount}`;
+
+  const myReview = reviews.find((r) => r.userId === user.id) ?? null;
 
   const review = reviews;
 
@@ -198,12 +219,17 @@ const BookDetails = () => {
               l.bookId === Number(id) &&
               ["CHECKED_OUT", "OVERDUE"].includes(l.status),
           ) ?? null;
+        const hasReturned = page.content.some(
+          (l) => l.bookId === Number(id) && l.status === "RETURNED",
+        );
         if (!ignore) {
           setActiveLoan(loan);
+          setCanReview(hasReturned);
         }
       } catch {
         if (!ignore) {
           setActiveLoan(null);
+          setCanReview(false);
         }
       }
     };
@@ -257,6 +283,48 @@ const BookDetails = () => {
       setBorrowError(getErrorMessage(error));
     } finally {
       setBorrowBusy(false);
+    }
+  };
+
+  const handleSubmitReview = async (values) => {
+    setReviewBusy(true);
+    setReviewError(null);
+    try {
+      if (editingReview) {
+        const updated = await updateReview(
+          editingReview.id,
+          values.rating,
+          values.title,
+          values.reviewText,
+        );
+        setReviews((prev) =>
+          prev.map((r) => (r.id === updated.id ? updated : r)),
+        );
+      } else {
+        const created = await createReview(
+          Number(id),
+          values.rating,
+          values.title,
+          values.reviewText,
+        );
+        setReviews((prev) => [created, ...prev]);
+      }
+      setDialogOpen(false);
+    } catch (error) {
+      setReviewError(getErrorMessage(error));
+    } finally {
+      setReviewBusy(false);
+    }
+  };
+
+  const handleDeleteReview = async (reviewId) => {
+    if (!window.confirm("Delete your review?")) return;
+    setDeleteError(null);
+    try {
+      await deleteReview(reviewId);
+      setReviews((prev) => prev.filter((r) => r.id !== reviewId));
+    } catch (error) {
+      setDeleteError(getErrorMessage(error));
     }
   };
 
@@ -612,7 +680,7 @@ const BookDetails = () => {
                     <span className="font-semibold">
                       {avgRating.toFixed(1)}
                     </span>
-                    {reviewCount > 1 ? (
+                    {reviewCount > 0 ? (
                       <span className="text-sm text-purple-700">
                         {reviewCount} reviews
                       </span>
@@ -715,24 +783,40 @@ const BookDetails = () => {
               <div className="flex flex-1 flex-wrap items-center justify-between gap-3 mb-4">
                 <h1 className="text-3xl font-bold text-gray-900">Reviews</h1>
                 <div>
-                  <Button
-                    variant="outlined"
-                    fullWidth
-                    sx={{
-                      height: "50px",
-                      bgcolor: "white",
-                      textTransform: "none",
-                      fontWeight: 600,
-                      px: 4,
-                      py: 2,
-                      "&:hover": {
-                        bgcolor: "whitesmoke",
-                        //   bgcolor: "rgba(102,126,234,0.05)",
-                      },
-                    }}
-                  >
-                    Write a Review
-                  </Button>
+                  {!myReview && (
+                    <div>
+                      <Button
+                        variant="outlined"
+                        fullWidth
+                        onClick={() => {
+                          setDialogOpen(true);
+                          setReviewError(null);
+                          setEditingReview(null);
+                        }}
+                        disabled={!canReview}
+                        sx={{
+                          height: "50px",
+                          bgcolor: "white",
+                          textTransform: "none",
+                          fontWeight: 600,
+                          px: 4,
+                          py: 2,
+                          "&:hover": {
+                            bgcolor: "whitesmoke",
+                            //   bgcolor: "rgba(102,126,234,0.05)",
+                          },
+                        }}
+                      >
+                        Write a Review
+                      </Button>
+                      {!canReview && (
+                        <p className="text-sm text-gray-500 mt-2">
+                          You can review this book after borrowing and returning
+                          it.
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
               {reviewCount === 0 ? (
@@ -782,44 +866,87 @@ const BookDetails = () => {
                     </div>
                   </div>
                   <div className="flex flex-col flex-1 min-w-0 basis-80">
-                    {review.map((bookReview) => (
-                      <article
-                        key={bookReview.id}
-                        className="flex flex-col gap-1.5 p-5 border border-gray-100 first:pt-0"
+                    {deleteError && (
+                      <div
+                        role="alert"
+                        className={
+                          "text-sm p-3 rounded-lg border text-red-700 border-red-700 bg-red-50 mt-3"
+                        }
                       >
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-gray-900 text-xl">
-                            {bookReview.userName}
-                          </span>
-                          {bookReview.isVerifiedReader && (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs text-green-700 whitespace-nowrap bg-green-50">
-                              Verified Reader
+                        {deleteError}
+                      </div>
+                    )}
+                    {review.map((bookReview) => {
+                      const isMine = bookReview.userId === user.id;
+                      return (
+                        <article
+                          key={bookReview.id}
+                          className="flex flex-col gap-1.5 p-5 border border-gray-100 first:pt-0"
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-gray-900 text-xl">
+                              {bookReview.userName}
                             </span>
-                          )}
-                          <span className="ml-auto text-gray-500 text-xs">
-                            {formatDate(bookReview.createdAt)}
-                          </span>
-                        </div>
-                        <Rating
-                          value={bookReview.rating}
-                          readOnly
-                          size="small"
-                        />
-                        <div className="space-y-1">
-                          {bookReview.title && (
-                            <span className="text-xl font-bold text-gray-900 my-1">
-                              {bookReview.title}
+                            {bookReview.isVerifiedReader && (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs text-green-700 whitespace-nowrap bg-green-50">
+                                Verified Reader
+                              </span>
+                            )}
+                            {isMine && (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs text-indigo-700 whitespace-nowrap bg-indigo-50">
+                                You
+                              </span>
+                            )}
+                            <span className="ml-auto text-gray-500 text-xs">
+                              {formatDate(bookReview.createdAt)}
                             </span>
-                          )}
-                          <p className="text-sm text-gray-700 my-1">
-                            {bookReview.reviewText}
-                          </p>
-                          <span className="text-xs text-gray-500">
-                            {bookReview.helpfulCount} found this helpful
-                          </span>
-                        </div>
-                      </article>
-                    ))}
+                          </div>
+                          <Rating
+                            value={bookReview.rating}
+                            readOnly
+                            size="small"
+                          />
+                          <div className="space-y-1">
+                            {bookReview.title && (
+                              <span className="text-xl font-bold text-gray-900 my-1">
+                                {bookReview.title}
+                              </span>
+                            )}
+                            <p className="text-sm text-gray-700 my-1">
+                              {bookReview.reviewText}
+                            </p>
+                            {bookReview.helpfulCount > 0 && (
+                              <span className="text-xs text-gray-500">
+                                {bookReview.helpfulCount} found this helpful
+                              </span>
+                            )}
+                            {isMine && (
+                              <div className="flex gap-2 mt-1">
+                                <Button
+                                  size="small"
+                                  onClick={() => {
+                                    setEditingReview(bookReview);
+                                    setReviewError(null);
+                                    setDialogOpen(true);
+                                  }}
+                                >
+                                  Edit
+                                </Button>
+                                <Button
+                                  size="small"
+                                  onClick={() => {
+                                    handleDeleteReview(bookReview.id);
+                                  }}
+                                  color="error"
+                                >
+                                  Delete
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -827,6 +954,16 @@ const BookDetails = () => {
           </Card>
         </div>
       </PageContainer>
+      {dialogOpen && (
+        <ReviewDialog
+          initialReview={editingReview}
+          open
+          busy={reviewBusy}
+          error={reviewError}
+          onClose={() => setDialogOpen(false)}
+          onSubmit={handleSubmitReview}
+        />
+      )}
     </div>
   );
 };
