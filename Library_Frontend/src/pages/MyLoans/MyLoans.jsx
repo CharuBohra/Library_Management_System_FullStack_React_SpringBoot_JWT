@@ -6,11 +6,19 @@ import PageContainer from "../components/PageContainer";
 import { RequestQuote } from "@mui/icons-material";
 import PageHeader from "../components/PageHeader";
 import { useEffect } from "react";
-import { getMyLoans } from "../../api/loanApi";
+import { getMyLoans, renewLoan, returnBook } from "../../api/loanApi";
 import { getErrorMessage } from "../../utils/getErrorMessage";
+import { formatDate } from "../../utils/formatDate";
+import { Link } from "react-router";
+
+const RENEW_DAYS = 7;
 
 const MyLoans = () => {
   const [activeTab, setActiveTab] = useState("ALL");
+  const [returningId, setReturningId] = useState(null);
+  const [renewingId, setRenewingId] = useState(null);
+  const [actionError, setActionError] = useState(null);
+  const [actionNotice, setActionNotice] = useState(null);
   const [result, setResult] = useState({
     key: null,
     loans: [],
@@ -57,6 +65,50 @@ const MyLoans = () => {
     };
   }, [requestKey, status]);
 
+  const handleReturn = async (bookLoanId) => {
+    if (!window.confirm("Return this book?")) return;
+    setReturningId(bookLoanId);
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const data = await returnBook(bookLoanId);
+      if (data.overdueDays > 0) {
+        setActionNotice({
+          type: "warning",
+          text: `Returned ${data.overdueDays} days late. A fine has been added`,
+        });
+      } else {
+        setActionNotice({ type: "success", text: "Book returned. Thank you!" });
+      }
+      setReloadCount((c) => c + 1);
+    } catch (error) {
+      setActionError(getErrorMessage(error));
+    } finally {
+      setReturningId(null);
+    }
+  };
+
+  const handleRenew = async (bookLoanId) => {
+    setRenewingId(bookLoanId);
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const updated = await renewLoan(bookLoanId, RENEW_DAYS);
+      setResult((prev) => ({
+        ...prev,
+        loans: prev.loans.map((l) => (l.id === updated.id ? updated : l)),
+      }));
+      setActionNotice({
+        type: "success",
+        text: `Renewed. New due date: ${formatDate(updated.dueDate)}`,
+      });
+    } catch (error) {
+      setActionError(getErrorMessage(error));
+    } finally {
+      setRenewingId(null);
+    }
+  };
+
   const loading = result.key !== requestKey;
   const visibleLoans = result.loans;
 
@@ -96,11 +148,29 @@ const MyLoans = () => {
     }
 
     return (
-      <div className=" grid grid-cols-1 xl:grid-cols-2 gap-8">
-        {visibleLoans.map((loan) => (
-          <LoanCard key={loan.id} loan={loan} />
-        ))}
-      </div>
+      <>
+        {actionError && (
+          <div
+            role="alert"
+            className="p-6 rounded-xl bg-red-50 text-red-700 text-center border border-red-700 flex flex-col items-center gap-3 mb-5"
+          >
+            <p className="text-red-700 font-semibold">{actionError}</p>
+          </div>
+        )}
+        <div className=" grid grid-cols-1 xl:grid-cols-2 gap-8">
+          {visibleLoans.map((loan) => (
+            <LoanCard
+              key={loan.id}
+              loan={loan}
+              returningId={returningId}
+              renewingId={renewingId}
+              onReturn={handleReturn}
+              onRenew={handleRenew}
+              renewDays={RENEW_DAYS}
+            />
+          ))}
+        </div>
+      </>
     );
   };
   return (
@@ -121,7 +191,9 @@ const MyLoans = () => {
                 variant="scrollable"
                 scrollButtons="auto"
                 allowScrollButtonsMobile
-                onChange={(e, newValue) => setActiveTab(newValue)}
+                onChange={(e, newValue) => {
+                  (setActiveTab(newValue), setActionNotice(null));
+                }}
                 aria-label="loans-tab"
               >
                 {tabs.map((tab) => (
@@ -135,6 +207,26 @@ const MyLoans = () => {
               </Tabs>
             </Box>
           </Card>
+          {actionNotice && (
+            <div
+              role="status"
+              className={`text-sm p-3 text-center rounded-lg mb-5 border ${actionNotice.type === "success" ? "text-green-700 border-green-700 bg-green-50" : "text-amber-700 border-amber-700 bg-amber-50"}`}
+            >
+              {actionNotice.type === "warning" ? (
+                <>
+                  {actionNotice.text}{" "}
+                  <Link
+                    to="/my-fines"
+                    className="text-indigo-600 font-semibold hover:underline"
+                  >
+                    View My Fines
+                  </Link>
+                </>
+              ) : (
+                <>{actionNotice.text}</>
+              )}
+            </div>
+          )}
           {/* Loan List  */}
           {renderLoans()}
         </PageContainer>
