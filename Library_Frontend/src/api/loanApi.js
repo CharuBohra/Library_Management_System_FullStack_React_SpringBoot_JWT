@@ -12,3 +12,16 @@ export const checkoutBook = async (bookId, checkoutDays) => {
   });
   return response.data;
 };
+
+export const returnBook = async (bookLoanId) => {
+  const response = await api.post("/api/book-loans/checkin", { bookLoanId });
+  return response.data;
+};
+
+export const renewLoan = async (bookLoanId, extensionDays) => {
+  const response = await api.post("/api/book-loans/renew", {
+    bookLoanId,
+    extensionDays,
+  });
+  return response.data;
+};
