@@ -72,4 +72,6 @@ public class BookLoanDTO {
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
+
+    private Boolean canRenew;
 }
