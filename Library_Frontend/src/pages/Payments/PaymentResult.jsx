@@ -1,9 +1,17 @@
 import { useNavigate, useSearchParams } from "react-router";
 import PageContainer from "../components/PageContainer";
-import { Check, ErrorOutline, HourglassTop } from "@mui/icons-material";
+import {
+  Check,
+  ErrorOutline,
+  HelpOutline,
+  HourglassTop,
+} from "@mui/icons-material";
 import { Button } from "@mui/material";
-import { payments } from "../../data/payments";
 import { formatMoney } from "../../utils/formatMoney";
+import { useState } from "react";
+import { useEffect } from "react";
+import { getMyPayment } from "../../api/paymentApi";
+import { getErrorMessage } from "../../utils/getErrorMessage";
 
 const RESULT_CONFIG = {
   SUCCESS: {
@@ -45,23 +53,84 @@ const RESULT_CONFIG = {
     message: "We’re waiting for confirmation from Razorpay.",
     actionLabel: "Refresh Status",
   },
+  UNKNOWN: {
+    label: "Unknown",
+    icon: <HelpOutline sx={{ fontSize: 36 }} />,
+    bgColor: "bg-gray-100",
+    textColor: "text-gray-600",
+    heading: "We couldn't confirm this payment",
+    message: "Check My Fines or Subscriptions for the latest status.",
+    actionLabel: "Refresh Status",
+  },
 };
 
 const PaymentResult = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const status = searchParams.get("status");
-  const paymentId = searchParams.get("paymentId");
 
-  const view = RESULT_CONFIG[status] ?? RESULT_CONFIG.FAILURE;
-  const payment = payments.find((p) => p.id === Number(paymentId));
+  const [result, setResult] = useState({
+    key: null,
+    payment: null,
+    error: null,
+  });
+  const paymentId = searchParams.get("paymentId");
+  const requestKey = `${paymentId}`;
+
+  useEffect(() => {
+    if (!paymentId) return;
+    let ignore = false;
+    const load = async () => {
+      try {
+        const data = await getMyPayment(paymentId);
+        if (!ignore) {
+          setResult({
+            key: requestKey,
+            payment: data,
+            error: null,
+          });
+        }
+      } catch (error) {
+        if (!ignore) {
+          setResult({
+            key: requestKey,
+            payment: null,
+            error: getErrorMessage(error),
+          });
+        }
+      }
+    };
+    load();
+    return () => {
+      ignore = true;
+    };
+  }, [requestKey, paymentId]);
+
+  const loading = Boolean(paymentId) && result.key !== requestKey;
+  const payment = result.payment;
+
+  const status = searchParams.get("status");
+  const finalStatus =
+    payment?.paymentStatus ?? (result.error ? "UNKNOWN" : status);
+  const view = RESULT_CONFIG[finalStatus] ?? RESULT_CONFIG.FAILURE;
   const isMembership = payment?.paymentType === "MEMBERSHIP";
   const actionLabel =
-    status === "SUCCESS" && isMembership
+    finalStatus === "SUCCESS" && isMembership
       ? "View subscription"
       : view.actionLabel;
   const actionTo =
-    status === "SUCCESS" && isMembership ? "/subscriptions" : view.actionTo;
+    view.actionTo && isMembership ? "/subscriptions" : view.actionTo;
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-linear-to-br from-indigo-100 via-white to-purple-100 py-8">
+        <PageContainer>
+          <div className="p-8 text-gray-600 text-center">
+            Checking your payment…
+          </div>
+        </PageContainer>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-linear-to-br from-indigo-100 via-white to-purple-100 py-8">
@@ -82,12 +151,16 @@ const PaymentResult = () => {
             )}
             <div className="grid grid-cols-2 gap-6 p-4 bg-gray-100 rounded-xl text-left w-full">
               <div className="flex flex-col gap-1 ">
-                <span className="text-gray-500 text-xs font-semibold uppercase tracking-wide">
-                  Payment id
-                </span>
-                <span className="text-gray-900 font-semibold text-base">
-                  #{paymentId}
-                </span>
+                {paymentId && (
+                  <>
+                    <span className="text-gray-500 text-xs font-semibold uppercase tracking-wide">
+                      Payment id
+                    </span>
+                    <div className="text-gray-900 font-semibold text-base">
+                      #{paymentId}
+                    </div>
+                  </>
+                )}
               </div>
               <div className="flex flex-col gap-1">
                 <span className="text-gray-500 text-xs font-semibold uppercase tracking-wide">

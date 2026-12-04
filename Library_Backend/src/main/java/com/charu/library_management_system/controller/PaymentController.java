@@ -62,6 +62,12 @@ public class PaymentController {
         return ResponseEntity.ok(payments);
     }
 
+    @GetMapping("/my/{paymentId}")
+    public ResponseEntity<PaymentDTO> getMyPayment(@PathVariable Long paymentId){
+        PaymentDTO paymentDTO = paymentService.getMyPayment(paymentId);
+        return ResponseEntity.ok(paymentDTO);
+    }
+
     @GetMapping("/payment_success/{paymentId}")
     public ResponseEntity<Void> paymentSuccess(@PathVariable Long paymentId , @RequestParam(value = "razorpay_payment_id",required = false) String razorpayPaymentId)
     {

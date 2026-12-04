@@ -8,5 +8,5 @@ export const getErrorMessage = (
   if (error.request) {
     return "Couldn't reach the server. Is the backend running?"; //no reply at all
   }
-  return fallback;
+  return error.message || fallback;
 };

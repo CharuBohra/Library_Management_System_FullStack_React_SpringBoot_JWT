@@ -26,13 +26,13 @@ import com.charu.library_management_system.repository.UserRepository;
 import com.charu.library_management_system.service.PaymentService;
 import com.charu.library_management_system.service.UserService;
 import com.charu.library_management_system.service.gateway.RazorpayService;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.json.JSONObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -166,6 +166,22 @@ public class PaymentServiceImpl implements PaymentService {
             payment.setPaymentStatus(PaymentStatus.FAILURE);
             payment.setFailureReason("Payment verification failed");
             payment = paymentRepository.save(payment);
+        }
+
+        return paymentMapper.toDTO(payment);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public PaymentDTO getMyPayment(Long paymentId) {
+        Payment payment = paymentRepository.findById(paymentId).orElseThrow(()-> new PaymentNotFoundException("Payment not found for Id "+paymentId));
+
+        UserDTO user = userService.getCurrentUser();
+
+        if(!user.getId().equals(payment.getUser().getId())){
+            throw new AccessDeniedException(
+                    "You do not allowed to view this payment."
+            );
         }
 
         return paymentMapper.toDTO(payment);

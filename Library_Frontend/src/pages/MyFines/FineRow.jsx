@@ -3,9 +3,10 @@ import { formatDate } from "../../utils/formatDate";
 import { formatMoney } from "../../utils/formatMoney";
 import { FINE_STATUSES, FINE_TYPES } from "./fineConfig";
 
-const FineRow = ({ fine, onPay }) => {
+const FineRow = ({ fine, onPay, payingId }) => {
   const type = FINE_TYPES[fine.type];
   const status = FINE_STATUSES[fine.status];
+  const isPaying = payingId === fine.id;
   const owes = fine.amountOutstanding > 0 && fine.status !== "WAIVED";
   return (
     <tr className="border-b border-gray-200 last:border-0 hover:bg-gray-50">
@@ -47,6 +48,7 @@ const FineRow = ({ fine, onPay }) => {
             variant="contained"
             fullWidth
             size="small"
+            disabled={isPaying}
             onClick={() => onPay(fine)}
             sx={{
               minWidth: 128,
@@ -62,7 +64,9 @@ const FineRow = ({ fine, onPay }) => {
               },
             }}
           >
-            Pay {formatMoney(fine.amountOutstanding)}
+            {isPaying
+              ? "Redirecting to payment..."
+              : `Pay ${formatMoney(fine.amountOutstanding)}`}
           </Button>
         ) : fine.status === "WAIVED" ? (
           <div className="flex flex-col flex-1 gap-0.5">

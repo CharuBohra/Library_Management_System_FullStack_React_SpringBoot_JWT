@@ -11,3 +11,8 @@ export const getActiveSubscription = async () => {
     throw error;
   }
 };
+
+export const subscribe = async (planId) => {
+  const response = await api.post("/api/subscriptions/subscribe", { planId });
+  return response.data;
+};

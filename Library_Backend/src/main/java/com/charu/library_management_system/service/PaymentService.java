@@ -16,5 +16,7 @@ public interface PaymentService {
 
     PaymentDTO verifyPayment(PaymentVerifyRequest paymentVerifyRequest);
 
+    PaymentDTO getMyPayment(Long paymentId);
+
     PageResponseDTO<PaymentDTO> getAllPayments(Pageable pageable);
 }
