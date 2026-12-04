@@ -7,7 +7,7 @@ import FineRow from "./FineRow";
 import { useState } from "react";
 import { FINE_TYPES } from "./fineConfig";
 import StatCard from "../components/StatCard";
-import { getMyFines } from "../../api/finesApi";
+import { getMyFines, payFine } from "../../api/finesApi";
 import { getErrorMessage } from "../../utils/getErrorMessage";
 import { useEffect } from "react";
 
@@ -15,6 +15,10 @@ const MyFines = () => {
   const [statusFilter, setStatusFilter] = useState(null);
   const [typeFilter, setTypeFilter] = useState(null);
   const [reloadCount, setReloadCount] = useState(0);
+
+  const [payingId, setPayingId] = useState(null);
+  const [actionError, setActionError] = useState(null);
+
   const [result, setResult] = useState({
     key: null,
     fines: [],
@@ -111,8 +115,19 @@ const MyFines = () => {
       ? fines.length
       : fines.filter((f) => f.status === status).length;
 
-  const handlePay = (fine) => {
-    console.log("POST /api/fines/" + fine.id + "/pay");
+  const handlePay = async (fine) => {
+    setPayingId(fine.id);
+    setActionError(null);
+    try {
+      const data = await payFine(fine.id);
+      if (!data.checkoutUrl) {
+        throw new Error("Payment link was not created. Please try again.");
+      }
+      window.location.assign(data.checkoutUrl);
+    } catch (error) {
+      setActionError(getErrorMessage(error));
+      setPayingId(null);
+    }
   };
 
   const renderFines = () => {
@@ -151,27 +166,42 @@ const MyFines = () => {
     }
 
     return (
-      <table className=" w-full min-w-[860px] text-sm">
-        <thead className="bg-gray-50 border-b border-gray-200">
-          <tr className="uppercase tracking-wide font-semibold text-xs text-left">
-            <th className="px-4 py-3">Book</th>
-            <th className="px-4 py-3">Type</th>
-            <th className="px-4 py-3 text-right">Amount</th>
-            <th className="px-4 py-3 text-right">Paid</th>
-            <th className="px-4 py-3 text-right">Outstanding</th>
-            <th className="px-4 py-3">Status</th>
-            <th className="px-4 py-3">Date</th>
-            <th className="px-4 py-3 w-40">
-              <span className="sr-only">Action</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {visibleFines.map((fine) => (
-            <FineRow key={fine.id} fine={fine} onPay={handlePay} />
-          ))}
-        </tbody>
-      </table>
+      <>
+        {actionError && (
+          <div
+            role="alert"
+            className="p-6 rounded-xl bg-red-50 text-red-700 text-center border border-red-700 flex flex-col items-center gap-3 mb-5"
+          >
+            <p className="text-red-700 font-semibold">{actionError}</p>
+          </div>
+        )}
+        <table className=" w-full min-w-[860px] text-sm">
+          <thead className="bg-gray-50 border-b border-gray-200">
+            <tr className="uppercase tracking-wide font-semibold text-xs text-left">
+              <th className="px-4 py-3">Book</th>
+              <th className="px-4 py-3">Type</th>
+              <th className="px-4 py-3 text-right">Amount</th>
+              <th className="px-4 py-3 text-right">Paid</th>
+              <th className="px-4 py-3 text-right">Outstanding</th>
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3">Date</th>
+              <th className="px-4 py-3 w-40">
+                <span className="sr-only">Action</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {visibleFines.map((fine) => (
+              <FineRow
+                key={fine.id}
+                fine={fine}
+                onPay={handlePay}
+                payingId={payingId}
+              />
+            ))}
+          </tbody>
+        </table>
+      </>
     );
   };
 
