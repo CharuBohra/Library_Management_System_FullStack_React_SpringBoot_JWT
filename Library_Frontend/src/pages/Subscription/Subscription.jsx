@@ -7,7 +7,7 @@ import { formatMoney } from "../../utils/formatMoney";
 import PlanCard from "./PlanCard";
 import { useState } from "react";
 import { useEffect } from "react";
-import { getActiveSubscription } from "../../api/subscriptionApi";
+import { getActiveSubscription, subscribe } from "../../api/subscriptionApi";
 import { getSubscriptionPlans } from "../../api/subscriptionPlanApi";
 import { getErrorMessage } from "../../utils/getErrorMessage";
 import { getMyLoans } from "../../api/loanApi";
@@ -15,6 +15,10 @@ import { getMyLoans } from "../../api/loanApi";
 const Subscription = () => {
   const [reloadCount, setReloadCount] = useState(0);
   const [activeLoanCount, setActiveLoanCount] = useState(0);
+
+  const [subscribingPlanId, setSubscribingPlanId] = useState(null);
+  const [actionError, setActionError] = useState(null);
+
   const requestKey = `${reloadCount}`;
   const [result, setResult] = useState({
     key: null,
@@ -92,6 +96,7 @@ const Subscription = () => {
   };
 
   const activeSubscription = result.subscription;
+  const hasActivePlan = activeSubscription !== null;
   const status = getSubscriptionStatus(activeSubscription);
 
   const maxBooks = activeSubscription?.maxBooksAllowed ?? 0;
@@ -104,6 +109,21 @@ const Subscription = () => {
   const visiblePlans = result.plans
     .filter((p) => p.active)
     .sort((a, b) => a.displayOrder - b.displayOrder);
+
+  const handleSubscribe = async (plan) => {
+    setSubscribingPlanId(plan.id);
+    setActionError(null);
+    try {
+      const data = await subscribe(plan.id);
+      if (!data.checkoutUrl) {
+        throw new Error("Payment link was not created. Please try again.");
+      }
+      window.location.assign(data.checkoutUrl);
+    } catch (error) {
+      setActionError(getErrorMessage(error));
+      setSubscribingPlanId(null);
+    }
+  };
 
   const renderContent = () => {
     // 1. Loading
@@ -243,12 +263,23 @@ const Subscription = () => {
         <div className="text-3xl font-bold text-gray-900 my-3">
           Available Plans
         </div>
+        {actionError && (
+          <div
+            role="alert"
+            className="p-4 mb-5 rounded-xl bg-red-50 text-red-700 border border-red-700 text-center font-semibold"
+          >
+            {actionError}
+          </div>
+        )}
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-5 mt-2">
           {visiblePlans.map((plan) => (
             <PlanCard
               key={plan.id}
               plan={plan}
               currentPlanId={activeSubscription?.planId}
+              hasActivePlan={hasActivePlan}
+              onChoose={handleSubscribe}
+              subscribingPlanId={subscribingPlanId}
             />
           ))}
         </div>

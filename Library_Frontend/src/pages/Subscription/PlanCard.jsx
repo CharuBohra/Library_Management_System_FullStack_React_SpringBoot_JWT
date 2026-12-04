@@ -2,8 +2,16 @@ import { Check } from "@mui/icons-material";
 import { formatMoney } from "../../utils/formatMoney";
 import { Button } from "@mui/material";
 
-const PlanCard = ({ plan, currentPlanId }) => {
+const PlanCard = ({
+  plan,
+  currentPlanId,
+  onChoose,
+  subscribingPlanId,
+  hasActivePlan,
+}) => {
   const isCurrent = plan.id === currentPlanId;
+  const isSubscribing = subscribingPlanId === plan.id;
+  const blockedByOtherPlan = hasActivePlan && !isCurrent;
   return (
     <div
       className={`bg-white rounded-xl shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1
@@ -43,19 +51,32 @@ const PlanCard = ({ plan, currentPlanId }) => {
 
         <div className="mt-auto p-3">
           <Button
-            variant={plan.isCurrent ? "outlined" : "contained"}
+            variant={isCurrent ? "outlined" : "contained"}
             fullWidth
-            disabled={isCurrent}
+            disabled={
+              isCurrent || blockedByOtherPlan || subscribingPlanId !== null
+            }
+            onClick={() => onChoose(plan)}
             sx={{
               textTransform: "none",
               height: "50px",
               fontSize: "16px",
               bgcolor: "#4F46E5",
               "&:hover": { bgcolor: "#4338CA" },
+              "&.Mui-disabled": { bgcolor: "#C7D2FE", color: "white" },
             }}
           >
-            {isCurrent ? "Current Plan" : `Choose ${plan.name}`}
+            {isCurrent
+              ? "Current Plan"
+              : isSubscribing
+                ? "Redirecting to payment..."
+                : `Choose ${plan.name}`}
           </Button>
+          {blockedByOtherPlan && (
+            <p className="text-xs text-gray-500 mt-2 text-center">
+              You already have an active plan.
+            </p>
+          )}
         </div>
       </div>
     </div>
