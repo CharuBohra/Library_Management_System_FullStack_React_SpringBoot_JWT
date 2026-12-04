@@ -146,21 +146,20 @@ const PaymentResult = () => {
               {view.heading}
             </h1>
             <span className="text-gray-500 text-lg">{view.message}</span>
-            {result.error && (
-              <p className="text-sm text-gray-500">
-                We couldn't load the payment details.
-              </p>
-            )}
             {payment?.failureReason && (
               <p className="text-sm text-red-600">{payment.failureReason}</p>
             )}
             <div className="grid grid-cols-2 gap-6 p-4 bg-gray-100 rounded-xl text-left w-full">
               <div className="flex flex-col gap-1 ">
-                <span className="text-gray-500 text-xs font-semibold uppercase tracking-wide">
-                  Payment id
-                </span>
                 {paymentId && (
-                  <div className="flex flex-col gap-1">#{paymentId}</div>
+                  <>
+                    <span className="text-gray-500 text-xs font-semibold uppercase tracking-wide">
+                      Payment id
+                    </span>
+                    <div className="text-gray-900 font-semibold text-base">
+                      #{paymentId}
+                    </div>
+                  </>
                 )}
               </div>
               <div className="flex flex-col gap-1">
