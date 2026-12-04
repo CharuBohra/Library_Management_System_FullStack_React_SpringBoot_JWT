@@ -1,6 +1,11 @@
 import { useNavigate, useSearchParams } from "react-router";
 import PageContainer from "../components/PageContainer";
-import { Check, ErrorOutline, HourglassTop } from "@mui/icons-material";
+import {
+  Check,
+  ErrorOutline,
+  HelpOutline,
+  HourglassTop,
+} from "@mui/icons-material";
 import { Button } from "@mui/material";
 import { formatMoney } from "../../utils/formatMoney";
 import { useState } from "react";
@@ -46,6 +51,15 @@ const RESULT_CONFIG = {
     textColor: "text-amber-600",
     heading: "Payment processing",
     message: "We’re waiting for confirmation from Razorpay.",
+    actionLabel: "Refresh Status",
+  },
+  UNKNOWN: {
+    label: "Unknown",
+    icon: <HelpOutline sx={{ fontSize: 36 }} />,
+    bgColor: "bg-gray-100",
+    textColor: "text-gray-600",
+    heading: "We couldn't confirm this payment",
+    message: "Check My Fines or Subscriptions for the latest status.",
     actionLabel: "Refresh Status",
   },
 };
@@ -95,7 +109,8 @@ const PaymentResult = () => {
   const payment = result.payment;
 
   const status = searchParams.get("status");
-  const finalStatus = payment?.paymentStatus ?? status;
+  const finalStatus =
+    payment?.paymentStatus ?? (result.error ? "UNKNOWN" : status);
   const view = RESULT_CONFIG[finalStatus] ?? RESULT_CONFIG.FAILURE;
   const isMembership = payment?.paymentType === "MEMBERSHIP";
   const actionLabel =
@@ -144,9 +159,9 @@ const PaymentResult = () => {
                 <span className="text-gray-500 text-xs font-semibold uppercase tracking-wide">
                   Payment id
                 </span>
-                <span className="text-gray-900 font-semibold text-base">
-                  #{paymentId}
-                </span>
+                {paymentId && (
+                  <div className="flex flex-col gap-1">#{paymentId}</div>
+                )}
               </div>
               <div className="flex flex-col gap-1">
                 <span className="text-gray-500 text-xs font-semibold uppercase tracking-wide">
