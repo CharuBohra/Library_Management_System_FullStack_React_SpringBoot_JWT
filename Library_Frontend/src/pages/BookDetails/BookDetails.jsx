@@ -335,7 +335,9 @@ const BookDetails = () => {
   };
 
   const isReserved = activeReservation !== null;
-  const isReadyForPickup = activeReservation?.status === "AVAILABLE";
+  const isReadyForPickup =
+    activeReservation?.status === "AVAILABLE" &&
+    new Date(activeReservation.availableUntil) > new Date();
   const hasBorrowed = activeLoan !== null;
 
   const maxDays = subscription?.maxDaysPerBook ?? 14;
