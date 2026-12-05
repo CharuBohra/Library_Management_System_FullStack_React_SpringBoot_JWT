@@ -21,6 +21,8 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 
     Optional<Reservation> findFirstByBookIdAndStatusOrderByReservedAtAsc(@Param("bookId") Long bookId ,ReservationStatus status);
 
+    Optional<Reservation> findFirstByUserIdAndBookIdAndStatus(Long userId,Long bookId, ReservationStatus status);
+
     @Query("SELECT CASE WHEN count(r) >0 THEN true ELSE false END from Reservation r "+
     " WHERE r.user.id = :userId AND r.book.id= :bookId AND (r.status = 'PENDING' OR r.status = 'AVAILABLE')")
     boolean hasActiveReservation(@Param("userId") Long userId ,@Param("bookId") Long bookId);
@@ -53,7 +55,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
             Pageable pageable
     );
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE Reservation r "+
             "SET r.queuePosition = r.queuePosition - 1 "+
             "WHERE r.book.id = :bookId "+

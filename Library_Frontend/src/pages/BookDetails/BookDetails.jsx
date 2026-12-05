@@ -17,7 +17,7 @@ import {
   Select,
   Typography,
 } from "@mui/material";
-import { formatDate } from "../../utils/formatDate";
+import { formatDate, formatDateTime } from "../../utils/formatDate";
 import { useState } from "react";
 import { useEffect } from "react";
 import { useAuth } from "../../hooks/useAuth";
@@ -275,10 +275,16 @@ const BookDetails = () => {
     try {
       const loan = await checkoutBook(id, checkoutDays);
       setActiveLoan(loan);
-      setResult((prev) => ({
-        ...prev,
-        book: { ...prev.book, availableCopies: prev.book.availableCopies - 1 },
-      }));
+      if (!isReadyForPickup) {
+        setResult((prev) => ({
+          ...prev,
+          book: {
+            ...prev.book,
+            availableCopies: prev.book.availableCopies - 1,
+          },
+        }));
+      }
+      setActiveReservation(null);
     } catch (error) {
       setBorrowError(getErrorMessage(error));
     } finally {
@@ -329,7 +335,9 @@ const BookDetails = () => {
   };
 
   const isReserved = activeReservation !== null;
-  const isReadyForPickup = activeReservation?.status === "AVAILABLE";
+  const isReadyForPickup =
+    activeReservation?.status === "AVAILABLE" &&
+    new Date(activeReservation.availableUntil) > new Date();
   const hasBorrowed = activeLoan !== null;
 
   const maxDays = subscription?.maxDaysPerBook ?? 14;
@@ -390,7 +398,7 @@ const BookDetails = () => {
         </div>
       );
     }
-    if (book.availableCopies > 0) {
+    if (book.availableCopies > 0 || isReadyForPickup) {
       const hasPlan = subscription !== null;
       return (
         <>
@@ -455,6 +463,15 @@ const BookDetails = () => {
             >
               {borrowBusy ? "Borrowing..." : "Borrow this book"}
             </Button>
+            {isReadyForPickup && (
+              <div
+                role="status"
+                className="text-sm p-3 rounded-lg border text-green-700 border-green-700 bg-green-50 mt-3"
+              >
+                Your reserved copy is ready. Borrow it by{" "}
+                {formatDateTime(activeReservation.availableUntil)}
+              </div>
+            )}
             {!hasPlan && (
               <p className="text-sm text-gray-500 mt-2">
                 Borrowing needs an active plan.{" "}
@@ -737,11 +754,13 @@ const BookDetails = () => {
                       </div>
                     </div>
                   </div>
-                  {book.availableCopies === 0 && !hasBorrowed && (
-                    <p className="text-sm text-gray-500 mt-3">
-                      All copies are on loan. Reserve to join the queue.
-                    </p>
-                  )}
+                  {book.availableCopies === 0 &&
+                    !hasBorrowed &&
+                    !isReadyForPickup && (
+                      <p className="text-sm text-gray-500 mt-3">
+                        All copies are on loan. Reserve to join the queue.
+                      </p>
+                    )}
                   <div className="flex flex-row items-start gap-4 text-sm text-gray-900 mt-3 w-full">
                     {renderActions()}
                     <div className="md:w-48">

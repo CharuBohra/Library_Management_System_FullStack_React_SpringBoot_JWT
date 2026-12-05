@@ -9,16 +9,14 @@ import com.charu.library_management_system.dto.requestDTO.CheckInRequestDTO;
 import com.charu.library_management_system.dto.requestDTO.CheckoutBookRequestDTO;
 import com.charu.library_management_system.dto.requestDTO.RenewalRequestDTO;
 import com.charu.library_management_system.dto.responseDTO.PageResponseDTO;
-import com.charu.library_management_system.enums.BookLoanStatus;
-import com.charu.library_management_system.enums.BookLoanType;
-import com.charu.library_management_system.enums.BookReturnCondition;
-import com.charu.library_management_system.enums.FineType;
+import com.charu.library_management_system.enums.*;
 import com.charu.library_management_system.exception.*;
 import com.charu.library_management_system.mapper.BookLoanMapper;
 import com.charu.library_management_system.mapper.BookMapper;
 import com.charu.library_management_system.mapper.UserMapper;
 import com.charu.library_management_system.models.Book;
 import com.charu.library_management_system.models.BookLoan;
+import com.charu.library_management_system.models.Reservation;
 import com.charu.library_management_system.models.User;
 import com.charu.library_management_system.repository.BookLoanRepository;
 import com.charu.library_management_system.repository.BookRepository;
@@ -43,6 +41,7 @@ import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 @Service
@@ -57,6 +56,7 @@ public class BookLoanServiceImpl implements BookLoanService {
     private final BookRepository bookRepository;
     private final ReservationRepository reservationRepository;
     private final FineService fineService;
+    private final ReservationQueueService reservationQueueService;
 
     @Value("${app.fines.overdue-per-day}")
     private BigDecimal overdueFinePerDay;
@@ -101,9 +101,12 @@ public class BookLoanServiceImpl implements BookLoanService {
         {
             throw new BookNotActiveException("Book selected by user is not active " + book.getTitle());
         }
-        if(book.getAvailableCopies()<=0)
+
+        Optional<Reservation> hold = reservationRepository.findFirstByUserIdAndBookIdAndStatus(userId, book.getId(), ReservationStatus.AVAILABLE);
+        boolean hasHold = hold.isPresent() && !hold.get().hasExpired();
+        if(!hasHold && book.getAvailableCopies()<=0)
         {
-            throw new BookNotAvailableException("Book selected is not available "+book.getTitle());
+            throw new BookNotAvailableException("\"" + book.getTitle() + "\" has no copies available right now.");
         }
 
         //4 ------> Check if user already has this book checkout
@@ -167,7 +170,14 @@ public class BookLoanServiceImpl implements BookLoanService {
                 .build();
 
         // 8 -------> Update Available Copies
-        book.setAvailableCopies(book.getAvailableCopies()-1);
+        if(!hasHold){
+            book.setAvailableCopies(book.getAvailableCopies()-1);
+        }else{
+            Reservation reservation = hold.get();
+            reservation.setStatus(ReservationStatus.FULFILLED);
+            reservation.setFulfilledAt(LocalDateTime.now());
+            reservationRepository.save(reservation);
+        }
 
         // 9 -------> Save book
         bookRepository.save(book);
@@ -235,6 +245,9 @@ public class BookLoanServiceImpl implements BookLoanService {
             case DAMAGED ->book.setDamagedCopies(book.getDamagedCopies()+1);
         }
         bookRepository.save(book);
+        if(condition== BookReturnCondition.GOOD){
+            reservationQueueService.promoteNextInQueue(book.getId());
+        }
 
         //8. Save bookLoan
         BookLoan savedBookLoan = bookLoanRepository.save(bookLoan);
