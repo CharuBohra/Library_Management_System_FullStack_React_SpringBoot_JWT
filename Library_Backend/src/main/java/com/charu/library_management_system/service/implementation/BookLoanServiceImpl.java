@@ -106,7 +106,7 @@ public class BookLoanServiceImpl implements BookLoanService {
         boolean hasHold = hold.isPresent() && !hold.get().hasExpired();
         if(!hasHold && book.getAvailableCopies()<=0)
         {
-            throw new BookNotAvailableException("Book selected is not available "+book.getTitle());
+            throw new BookNotAvailableException("\"" + book.getTitle() + "\" has no copies available right now.");
         }
 
         //4 ------> Check if user already has this book checkout
