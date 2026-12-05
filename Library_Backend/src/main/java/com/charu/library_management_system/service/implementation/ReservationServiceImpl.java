@@ -150,6 +150,7 @@ public class ReservationServiceImpl implements ReservationService {
         reservation.setCancelledAt(LocalDateTime.now());
 
         Reservation saveReservation = reservationRepository.save(reservation);
+        ReservationDTO result = reservationMapper.toDTO(saveReservation);
 
         if(cancelledPosition!=null)
         {
@@ -160,7 +161,7 @@ public class ReservationServiceImpl implements ReservationService {
         }
 
 
-        return reservationMapper.toDTO(saveReservation);
+        return result;
     }
 
     @Override
