@@ -392,7 +392,6 @@ public class BookLoanServiceImpl implements BookLoanService {
 
     @Override
     @Transactional
-    @PreAuthorize("hasRole('ADMIN')")
     public int updateOverdueBookLoan() {
         LocalDateTime now = LocalDateTime.now();
         Pageable pageable = PageRequest.of(0,1000);
