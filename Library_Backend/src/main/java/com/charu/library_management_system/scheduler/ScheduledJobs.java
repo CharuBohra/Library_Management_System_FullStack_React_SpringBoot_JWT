@@ -1,6 +1,7 @@
 package com.charu.library_management_system.scheduler;
 
 import com.charu.library_management_system.service.BookLoanService;
+import com.charu.library_management_system.service.ReservationQueueService;
 import com.charu.library_management_system.service.SubscriptionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -14,6 +15,7 @@ public class ScheduledJobs {
 
     private final BookLoanService bookLoanService;
     private final SubscriptionService subscriptionService;
+    private final ReservationQueueService reservationQueueService;
 
     @Scheduled(cron = "${app.jobs.overdue-cron}")
     public void markOverdueLoans(){
@@ -25,5 +27,11 @@ public class ScheduledJobs {
     public void deactivateExpiredSubscriptions(){
         subscriptionService.deactivateExpiredSubscriptions();
         log.info("Subscriptions expiry job finished");
+    }
+
+    @Scheduled(cron="${app.jobs.reservation-expiry-cron}")
+    public void expiredReservationsHolds(){
+        int expired = reservationQueueService.expireHolds();
+        log.info("Reservation expiry hold :{} hold(s) expired",expired);
     }
 }
