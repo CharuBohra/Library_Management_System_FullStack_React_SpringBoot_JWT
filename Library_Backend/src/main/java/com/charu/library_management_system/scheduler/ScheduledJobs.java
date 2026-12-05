@@ -20,7 +20,7 @@ public class ScheduledJobs {
     @Scheduled(cron = "${app.jobs.overdue-cron}")
     public void markOverdueLoans(){
         int updated = bookLoanService.updateOverdueBookLoan();
-        log.info("Overdue loans : {} loan(s) marked overdue",updated);
+        log.info("Overdue loans : {} loan(s) marked OVERDUE",updated);
     }
 
     @Scheduled(cron = "${app.jobs.subscription-expiry-cron}")
@@ -32,6 +32,6 @@ public class ScheduledJobs {
     @Scheduled(cron="${app.jobs.reservation-expiry-cron}")
     public void expiredReservationsHolds(){
         int expired = reservationQueueService.expireHolds();
-        log.info("Reservation expiry hold :{} hold(s) expired",expired);
+        log.info("Reservation expiry job :{} hold(s) expired",expired);
     }
 }
