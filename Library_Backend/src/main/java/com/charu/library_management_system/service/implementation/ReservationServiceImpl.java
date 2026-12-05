@@ -18,6 +18,7 @@ import com.charu.library_management_system.repository.BookRepository;
 import com.charu.library_management_system.repository.ReservationRepository;
 import com.charu.library_management_system.repository.UserRepository;
 import com.charu.library_management_system.service.BookLoanService;
+import com.charu.library_management_system.service.ReservationQueueService;
 import com.charu.library_management_system.service.ReservationService;
 import com.charu.library_management_system.service.UserService;
 import jakarta.transaction.Transactional;
@@ -47,6 +48,7 @@ public class ReservationServiceImpl implements ReservationService {
     private final ReservationMapper reservationMapper;
     private final ReservationRepository reservationRepository;
     private final UserRepository userRepository;
+    private final ReservationQueueService reservationQueueService;
 
     private static final int MAX_RESERVATIONS = 5;
 
@@ -141,7 +143,7 @@ public class ReservationServiceImpl implements ReservationService {
         {
             throw new ReservationCannotBeCancelledException("Reservation cannot be cancelled");
         }
-
+        boolean wasHolding = reservation.getStatus() == ReservationStatus.AVAILABLE;
         Integer cancelledPosition = reservation.getQueuePosition();
 
         reservation.setStatus(ReservationStatus.CANCELLED);
@@ -153,6 +155,10 @@ public class ReservationServiceImpl implements ReservationService {
         {
             reservationRepository.updateQueuePosition(reservation.getBook().getId() , cancelledPosition);
         }
+        if(wasHolding){
+            reservationQueueService.releaseHoldAndPromote(reservation.getBook().getId());
+        }
+
 
         return reservationMapper.toDTO(saveReservation);
     }
