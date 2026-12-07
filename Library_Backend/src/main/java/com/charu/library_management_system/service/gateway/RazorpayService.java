@@ -3,6 +3,7 @@ package com.charu.library_management_system.service.gateway;
 import com.charu.library_management_system.dto.responseDTO.PaymentLinkResponse;
 import com.charu.library_management_system.enums.PaymentType;
 import com.charu.library_management_system.exception.FineNotFoundException;
+import com.charu.library_management_system.exception.PaymentGatewayException;
 import com.charu.library_management_system.models.Fine;
 import com.charu.library_management_system.models.Payment;
 import com.charu.library_management_system.models.SubscriptionPlan;
@@ -14,6 +15,7 @@ import com.razorpay.PaymentLink;
 import com.razorpay.RazorpayClient;
 import com.razorpay.RazorpayException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -22,6 +24,7 @@ import java.math.BigDecimal;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class RazorpayService {
 
     private final SubscriptionPlanService subscriptionPlanService;
@@ -98,7 +101,8 @@ public class RazorpayService {
                     .build();
 
         } catch (RazorpayException e) {
-            throw new RuntimeException(e);
+            log.warn("Razorpay create payment link failed: {} ",e.getMessage());
+            throw new PaymentGatewayException("Payment gateway request failed",e);
         }
     }
 
@@ -109,7 +113,8 @@ public class RazorpayService {
             com.razorpay.Payment payment = razorpayClient.payments.fetch(paymentId);
             return payment.toJson();
         } catch (RazorpayException e) {
-            throw new RuntimeException(e);
+            log.warn("Razorpay fetch payment failed: {} ",e.getMessage());
+            throw new PaymentGatewayException("Payment gateway request failed",e);
         }
     }
 
