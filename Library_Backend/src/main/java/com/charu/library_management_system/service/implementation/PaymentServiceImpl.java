@@ -9,6 +9,7 @@ import com.charu.library_management_system.dto.responseDTO.PaymentInitiateRespon
 import com.charu.library_management_system.dto.responseDTO.PaymentLinkResponse;
 import com.charu.library_management_system.enums.PaymentGateway;
 import com.charu.library_management_system.enums.PaymentStatus;
+import com.charu.library_management_system.enums.PaymentType;
 import com.charu.library_management_system.events.publisher.PaymentEventPublisher;
 import com.charu.library_management_system.exception.FineNotFoundException;
 import com.charu.library_management_system.exception.PaymentNotFoundException;
@@ -28,6 +29,7 @@ import com.charu.library_management_system.service.UserService;
 import com.charu.library_management_system.service.gateway.RazorpayService;
 import lombok.RequiredArgsConstructor;
 import org.json.JSONObject;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
@@ -50,6 +52,9 @@ public class PaymentServiceImpl implements PaymentService {
     private final PaymentMapper paymentMapper;
     private final PaymentEventPublisher paymentEventPublisher;
     private final FineRepository fineRepository;
+
+    @Value("${app.payments.stale-after-hours}")
+    private int staleHours;
 
     @Transactional
     @Override
@@ -206,5 +211,29 @@ public class PaymentServiceImpl implements PaymentService {
                 .last(paymentsPage.isLast())
                 .empty(paymentsPage.isEmpty())
                 .build();
+    }
+
+    @Override
+    @Transactional
+    public int expireStalePayments() {
+        LocalDateTime cutoff = LocalDateTime.now().minusHours(staleHours);
+        List<Payment> stale = paymentRepository.findByPaymentStatusInAndCreatedAtBefore(List.of(PaymentStatus.PROCESSING,PaymentStatus.PENDING),cutoff);
+
+        for(Payment payment:stale){
+            //1. Mark payment failure
+            payment.setPaymentStatus(PaymentStatus.FAILURE);
+            payment.setFailureReason("Expired: not completed within"+staleHours+" hours");
+            paymentRepository.save(payment);
+
+            //2. if its membership payment with a subscription that is not active
+            Subscription subscription = payment.getSubscription();
+            if(payment.getPaymentType().equals(PaymentType.MEMBERSHIP) && subscription!=null &&  !Boolean.TRUE.equals(subscription.getActive())){
+
+                subscription.setCancelledAt(LocalDateTime.now());
+                subscription.setCancellationReason("Payment not completed");
+                subscriptionRepository.save(subscription);
+            }
+        }
+        return stale.size();
     }
 }
