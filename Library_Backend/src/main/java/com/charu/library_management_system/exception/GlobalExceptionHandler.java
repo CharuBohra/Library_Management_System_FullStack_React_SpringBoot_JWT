@@ -400,6 +400,17 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(apiResponse);
     }
+    @ExceptionHandler(PaymentGatewayException.class)
+    public ResponseEntity<ApiResponse> handlePaymentGateway(
+            PaymentGatewayException ex)
+    {
+        ApiResponse apiResponse = ApiResponse.builder()
+                .message("The payment service is busy right now. Please try again in a few minutes.")
+                .status(false)
+                .build();
+
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(apiResponse);
+    }
     @ExceptionHandler(ReservationCannotBeFulfilledException.class)
     public ResponseEntity<ApiResponse> handleReservationCannotBeFulfilled(
             ReservationCannotBeFulfilledException ex)

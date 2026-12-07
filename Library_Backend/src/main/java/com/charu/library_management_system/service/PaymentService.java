@@ -19,4 +19,7 @@ public interface PaymentService {
     PaymentDTO getMyPayment(Long paymentId);
 
     PageResponseDTO<PaymentDTO> getAllPayments(Pageable pageable);
+
+    int expireStalePayments();
+
 }
