@@ -222,7 +222,7 @@ public class PaymentServiceImpl implements PaymentService {
         for(Payment payment:stale){
             //1. Mark payment failure
             payment.setPaymentStatus(PaymentStatus.FAILURE);
-            payment.setFailureReason("Expired: not completed within"+staleHours+" hours");
+            payment.setFailureReason("Expired: not completed within "+staleHours+" hours");
             paymentRepository.save(payment);
 
             //2. if its membership payment with a subscription that is not active
