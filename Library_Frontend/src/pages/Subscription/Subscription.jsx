@@ -2,12 +2,25 @@ import { CardMembership } from "@mui/icons-material";
 import PageContainer from "../components/PageContainer";
 import PageHeader from "../components/PageHeader";
 import { formatDate } from "../../utils/formatDate";
-import { LinearProgress } from "@mui/material";
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  LinearProgress,
+  TextField,
+} from "@mui/material";
 import { formatMoney } from "../../utils/formatMoney";
 import PlanCard from "./PlanCard";
 import { useState } from "react";
 import { useEffect } from "react";
-import { getActiveSubscription, subscribe } from "../../api/subscriptionApi";
+import {
+  cancelSubscription,
+  getActiveSubscription,
+  subscribe,
+} from "../../api/subscriptionApi";
 import { getSubscriptionPlans } from "../../api/subscriptionPlanApi";
 import { getErrorMessage } from "../../utils/getErrorMessage";
 import { getMyLoans } from "../../api/loanApi";
@@ -18,6 +31,11 @@ const Subscription = () => {
 
   const [subscribingPlanId, setSubscribingPlanId] = useState(null);
   const [actionError, setActionError] = useState(null);
+
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const [cancelError, setCancelError] = useState(null);
 
   const requestKey = `${reloadCount}`;
   const [result, setResult] = useState({
@@ -122,6 +140,23 @@ const Subscription = () => {
     } catch (error) {
       setActionError(getErrorMessage(error));
       setSubscribingPlanId(null);
+    }
+  };
+
+  const handleCancelSubscription = async () => {
+    setCancelBusy(true);
+    setCancelError(null);
+    try {
+      await cancelSubscription(
+        activeSubscription.id,
+        cancelReason.trim() || undefined,
+      );
+      setCancelOpen(false);
+      setReloadCount((c) => c + 1);
+    } catch (error) {
+      setCancelError(getErrorMessage(error));
+    } finally {
+      setCancelBusy(false);
     }
   };
 
@@ -245,6 +280,11 @@ const Subscription = () => {
                       <button
                         type="button"
                         className="self-start text-sm font-semibold text-red-600 hover:underline"
+                        onClick={() => {
+                          setCancelError(null);
+                          setCancelReason("");
+                          setCancelOpen(true);
+                        }}
                       >
                         Cancel subscription…
                       </button>
@@ -287,16 +327,59 @@ const Subscription = () => {
     );
   };
   return (
-    <div className="min-h-screen bg-linear-to-br from-indigo-100 via-white to-purple-100 py-8">
-      <PageContainer>
-        <PageHeader
-          title="Subscriptions"
-          subtitle="Your plan decides how many books you can borrow and for how long"
-          icon={<CardMembership sx={{ fontSize: 36, color: "#4F46E5" }} />}
-        />
-        {renderContent()}
-      </PageContainer>
-    </div>
+    <>
+      <div className="min-h-screen bg-linear-to-br from-indigo-100 via-white to-purple-100 py-8">
+        <PageContainer>
+          <PageHeader
+            title="Subscriptions"
+            subtitle="Your plan decides how many books you can borrow and for how long"
+            icon={<CardMembership sx={{ fontSize: 36, color: "#4F46E5" }} />}
+          />
+          {renderContent()}
+        </PageContainer>
+      </div>
+      <Dialog
+        open={cancelOpen}
+        onClose={() => {
+          if (!cancelBusy) setCancelOpen(false);
+        }}
+        fullWidth
+      >
+        <DialogTitle>Cancel your {activeSubscription?.planName}</DialogTitle>
+
+        <DialogContent>
+          <DialogContentText>
+            Your plan ends <strong>immediately</strong>. You won't get a refund
+            for the remaining days, and you won't be able to borrow books until
+            you subscribe again.
+          </DialogContentText>
+          <TextField
+            label="Reason (Optional)"
+            value={cancelReason}
+            onChange={(e) => setCancelReason(e.target.value)}
+            fullWidth
+            margin="normal"
+          />
+          {cancelError && (
+            <p className="text-red-700 text-sm mt-2">{cancelError}</p>
+          )}
+        </DialogContent>
+
+        <DialogActions>
+          <Button variant="contained" onClick={() => setCancelOpen(false)}>
+            Keep my plan
+          </Button>
+          <Button
+            disabled={cancelBusy}
+            variant="outlined"
+            onClick={() => handleCancelSubscription()}
+            color="error"
+          >
+            {cancelBusy ? "Cancelling..." : "Cancel plan"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </>
   );
 };
 

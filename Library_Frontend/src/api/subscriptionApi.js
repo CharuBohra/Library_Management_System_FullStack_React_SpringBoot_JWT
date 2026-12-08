@@ -16,3 +16,12 @@ export const subscribe = async (planId) => {
   const response = await api.post("/api/subscriptions/subscribe", { planId });
   return response.data;
 };
+
+export const cancelSubscription = async (subscriptionId, reason) => {
+  const response = await api.post(
+    `/api/subscriptions/${subscriptionId}/cancel`,
+    null,
+    { params: { reason } },
+  );
+  return response.data;
+};
