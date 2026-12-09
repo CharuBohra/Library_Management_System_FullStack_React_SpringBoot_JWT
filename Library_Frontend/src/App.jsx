@@ -31,7 +31,7 @@ function App() {
       <Routes>
         {/* User routes */}
         <Route element={<RequireAuth />}>
-          <Route element={<UserLayout />}>
+          <Route element={<UserLayout showAdminLink />}>
             <Route path="/" element={<Dashboard />} />
             <Route path="/books" element={<BookPage />} />
             <Route path="/books/:id" element={<BookDetails />} />

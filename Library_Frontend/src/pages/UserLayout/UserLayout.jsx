@@ -11,6 +11,7 @@ import { AdminPanelSettings } from "@mui/icons-material";
 const UserLayout = ({
   navItems = navigationItems,
   secondaryNavItems = secondaryItems,
+  showAdminLink = false,
 }) => {
   const { user } = useAuth();
   const isAdmin = user?.role === "ADMIN";
@@ -19,12 +20,17 @@ const UserLayout = ({
   const handleDrawerToggle = () => setMobileOpen((prev) => !prev);
   const handleDrawerClose = () => setMobileOpen(false);
 
-  const secondaryWithAdmin = isAdmin
-    ? [
-        ...secondaryNavItems,
-        { title: "Admin panel", path: "/admin", icon: <AdminPanelSettings /> },
-      ]
-    : secondaryNavItems;
+  const secondaryWithAdmin =
+    isAdmin && showAdminLink
+      ? [
+          ...secondaryNavItems,
+          {
+            title: "Admin panel",
+            path: "/admin",
+            icon: <AdminPanelSettings />,
+          },
+        ]
+      : secondaryNavItems;
   return (
     <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: "white" }}>
       {/* App bar */}
