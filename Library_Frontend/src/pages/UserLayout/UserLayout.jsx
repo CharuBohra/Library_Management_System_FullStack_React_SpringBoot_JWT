@@ -4,8 +4,12 @@ import { Outlet } from "react-router";
 import Navbar from "./Navbar";
 import { DRAWER_WIDTH } from "../../constants/layout";
 import { useState } from "react";
+import { navigationItems, secondaryItems } from "./NavigationItems";
 
-const UserLayout = () => {
+const UserLayout = ({
+  navItems = navigationItems,
+  secondaryNavItems = secondaryItems,
+}) => {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleDrawerToggle = () => setMobileOpen((prev) => !prev);
@@ -13,12 +17,21 @@ const UserLayout = () => {
   return (
     <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: "white" }}>
       {/* App bar */}
-      <Navbar handleDrawerToggle={handleDrawerToggle} />
+      <Navbar
+        handleDrawerToggle={handleDrawerToggle}
+        navItems={navItems}
+        secondaryNavItems={secondaryNavItems}
+      />
 
       {/* Profile Menu  */}
 
       {/* User sidebar */}
-      <UserSidebar mobileOpen={mobileOpen} onClose={handleDrawerClose} />
+      <UserSidebar
+        mobileOpen={mobileOpen}
+        onClose={handleDrawerClose}
+        navItems={navItems}
+        secondaryNavItems={secondaryNavItems}
+      />
 
       {/* Main content */}
       <Box

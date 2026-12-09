@@ -7,7 +7,7 @@ const paperStyles = {
   width: DRAWER_WIDTH,
   border: "none",
 };
-const UserSidebar = ({ mobileOpen, onClose }) => {
+const UserSidebar = ({ mobileOpen, onClose, navItems, secondaryNavItems }) => {
   return (
     <Box
       component={"nav"}
@@ -28,7 +28,11 @@ const UserSidebar = ({ mobileOpen, onClose }) => {
           "& .MuiDrawer-paper": paperStyles,
         }}
       >
-        <SidebarDrawer onNavigate={onClose} />
+        <SidebarDrawer
+          onNavigate={onClose}
+          navItems={navItems}
+          secondaryNavItems={secondaryNavItems}
+        />
       </Drawer>
       {/* Desktop Drawer */}
       <Drawer
@@ -39,7 +43,10 @@ const UserSidebar = ({ mobileOpen, onClose }) => {
           "& .MuiDrawer-paper": paperStyles,
         }}
       >
-        <SidebarDrawer />
+        <SidebarDrawer
+          navItems={navItems}
+          secondaryNavItems={secondaryNavItems}
+        />
       </Drawer>
     </Box>
   );
