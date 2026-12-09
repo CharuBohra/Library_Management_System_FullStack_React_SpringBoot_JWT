@@ -6,10 +6,12 @@ import { getErrorMessage } from "../../utils/getErrorMessage";
 import { useAuth } from "../../hooks/useAuth";
 import { signup } from "../../api/authApi";
 
+const homeFor = (user) => (user?.role === "ADMIN" ? "/admin" : "/");
 const Login = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const location = useLocation();
-  const from = location.state?.from ?? "/";
+  const cameFrom = location.state?.from;
   const { login, initializing, isAuthenticated } = useAuth();
   const [form, setForm] = useState({
     fullName: "",
@@ -69,8 +71,8 @@ const Login = () => {
       try {
         setError(null);
         setIsSubmitting(true);
-        await login(email, password);
-        navigate(from, { replace: true });
+        const loggedInUser = await login(email, password);
+        navigate(cameFrom ?? homeFor(loggedInUser), { replace: true });
       } catch (error) {
         setError(getErrorMessage(error));
       } finally {
@@ -97,7 +99,7 @@ const Login = () => {
   const text = MODE_TEXT[mode];
 
   if (!initializing && isAuthenticated) {
-    return <Navigate to={from} replace />;
+    return <Navigate to={cameFrom ?? homeFor(user)} replace />;
   }
 
   return (

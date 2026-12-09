@@ -11,12 +11,16 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { navigationItems, secondaryItems } from "./NavigationItems";
 import { useLocation, useNavigate } from "react-router";
 import { isActive } from "./utils";
 import { useAuth } from "../../hooks/useAuth";
+import { navigationItems, secondaryItems } from "./NavigationItems";
 
-const SidebarDrawer = ({ onNavigate }) => {
+const SidebarDrawer = ({
+  onNavigate,
+  navItems = navigationItems,
+  secondaryNavItems = secondaryItems,
+}) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { logout } = useAuth();
@@ -121,8 +125,8 @@ const SidebarDrawer = ({ onNavigate }) => {
         }}
       >
         <List>
-          {navigationItems.map((item) => {
-            const active = isActive(item.path, location);
+          {navItems.map((item) => {
+            const active = isActive(item, location);
 
             return (
               <ListItem key={item.path}>
@@ -185,8 +189,8 @@ const SidebarDrawer = ({ onNavigate }) => {
           })}
 
           <Divider sx={{ borderColor: "rgba(255,255,255,0.05)", mx: 2 }} />
-          {secondaryItems.map((item) => {
-            const active = isActive(item.path, location);
+          {secondaryNavItems.map((item) => {
+            const active = isActive(item, location);
 
             return (
               <ListItem key={item.path}>

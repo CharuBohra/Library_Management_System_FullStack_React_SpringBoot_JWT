@@ -26,6 +26,7 @@ export const navigationItems = [
   {
     title: "Dashboard",
     path: "/",
+    exact: true,
     icon: <Dashboard />,
     description: "Overview & Stats",
   },

@@ -8,7 +8,6 @@ import {
   Avatar,
 } from "@mui/material";
 import { Menu as MenuIcon } from "@mui/icons-material";
-import { navigationItems, secondaryItems } from "./NavigationItems";
 import { isActive } from "./utils";
 import { Contrast, Notifications, Search } from "@mui/icons-material";
 import { useLocation } from "react-router";
@@ -16,7 +15,7 @@ import { DRAWER_WIDTH } from "../../constants/layout";
 import { getInitials } from "../../utils/getInitials";
 import { useAuth } from "../../hooks/useAuth";
 
-const Navbar = ({ handleDrawerToggle }) => {
+const Navbar = ({ handleDrawerToggle, navItems, secondaryNavItems }) => {
   const { user } = useAuth();
   const location = useLocation();
   return (
@@ -56,8 +55,8 @@ const Navbar = ({ handleDrawerToggle }) => {
             fontWeight: 600,
           }}
         >
-          {[...navigationItems, ...secondaryItems].find((item) =>
-            isActive(item.path, location),
+          {[...navItems, ...secondaryNavItems].find((item) =>
+            isActive(item, location),
           )?.title || "Dashboard"}
         </Typography>
 

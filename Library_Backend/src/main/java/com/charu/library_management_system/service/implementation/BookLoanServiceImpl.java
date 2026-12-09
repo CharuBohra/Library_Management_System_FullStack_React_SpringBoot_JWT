@@ -196,7 +196,7 @@ public class BookLoanServiceImpl implements BookLoanService {
         //Check Ownership
         UserDTO user = userService.getCurrentUser();
 
-        if(!user.getId().equals(bookLoan.getUser().getId()))
+        if(!user.getId().equals(bookLoan.getUser().getId()) && !user.getRole().equals(UserRole.ADMIN))
         {
             throw new AccessDeniedException("You do not have permission to return this book");
         }
