@@ -17,6 +17,13 @@ import PaymentResult from "./pages/Payments/PaymentResult";
 import Settings from "./pages/Settings/Settings";
 import NotFound from "./pages/PageNotFound/NotFound";
 import RequireAuth from "./routes/RequireAuth";
+import RequireAdmin from "./routes/RequireAdmin";
+import {
+  adminNavItems,
+  adminSecondaryItems,
+} from "./pages/Admin/adminNavItems";
+import AdminDashboard from "./pages/Admin/AdminDashboard";
+import ComingSoon from "./pages/ComingSoon";
 
 function App() {
   return (
@@ -36,6 +43,46 @@ function App() {
             <Route path="/profile" element={<UserProfile />} />
             <Route path="/payment/result" element={<PaymentResult />} />
             <Route path="/settings" element={<Settings />} />
+          </Route>
+          <Route element={<RequireAdmin />}>
+            <Route
+              element={
+                <UserLayout
+                  navItems={adminNavItems}
+                  secondaryNavItems={adminSecondaryItems}
+                />
+              }
+            >
+              <Route path="/admin" element={<AdminDashboard />} />
+              <Route
+                path="/admin/books"
+                element={<ComingSoon title="Books" />}
+              />
+              <Route
+                path="/admin/loans"
+                element={<ComingSoon title="Loans" />}
+              />
+              <Route
+                path="/admin/reservations"
+                element={<ComingSoon title="Reservations" />}
+              />
+              <Route
+                path="/admin/fines"
+                element={<ComingSoon title="Fines" />}
+              />
+              <Route
+                path="/admin/subscriptions"
+                element={<ComingSoon title="Subscriptions" />}
+              />
+              <Route
+                path="/admin/payments"
+                element={<ComingSoon title="Payments" />}
+              />
+              <Route
+                path="/admin/users"
+                element={<ComingSoon title="Users" />}
+              />
+            </Route>
           </Route>
         </Route>
         <Route path="/login" element={<Login />} />
