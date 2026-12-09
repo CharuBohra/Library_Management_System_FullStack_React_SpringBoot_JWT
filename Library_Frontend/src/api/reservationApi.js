@@ -14,3 +14,8 @@ export const createReservation = async (bookId) => {
   const response = await api.post("/api/reservations", { bookId: bookId });
   return response.data;
 };
+
+export const getAllReservations = async (params) => {
+  const response = await api.get("/api/reservations", { params });
+  return response.data;
+};
