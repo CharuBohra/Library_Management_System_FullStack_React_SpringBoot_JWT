@@ -3,6 +3,7 @@ import { Link } from "react-router";
 
 const StatCard = ({
   label,
+  icon,
   value,
   hint,
   valueClass = "text-gray-900",
@@ -17,10 +18,12 @@ const StatCard = ({
           : ""
       }`}
     >
-      <span className="text-sm font-semibold text-gray-500 uppercase tracking-wide">
-        {label}
-      </span>
-
+      <div className="flex items-start justify-between gap-3">
+        <span className="text-sm font-semibold text-gray-500 uppercase tracking-wide">
+          {label}
+        </span>
+        {icon && <div className="p-2 rounded-lg bg-gray-100">{icon}</div>}
+      </div>
       <p className={`text-4xl font-extrabold ${valueClass}`}>{value}</p>
 
       {hint && <span className="text-sm text-gray-500">{hint}</span>}
