@@ -1,124 +1,241 @@
-# 📚 ZoshBook – Library Management System
+# ZoshBook – Library Management System
 
-A full-stack application for running a subscription-based library: browse and borrow books, reserve titles that are on loan, track due dates, pay fines and manage memberships online.
+A full-stack library management system built as a learning and portfolio project, treated like a production application: clean layering, validation, global error handling, role-based security, background jobs and test-mode payments.
 
-- **Backend:** Java 21 · Spring Boot 4.1 · Spring Security (JWT) · JPA/Hibernate · MySQL · MapStruct · Razorpay
-- **Frontend:** React 19 · Vite · React Router · Material UI · Tailwind CSS
-
-> 🚧 **Work in progress – roughly 55% complete (Nov 2026).**
-> The REST API is largely complete. The customer-facing UI is built on mock data; connecting it to the API (JWT login, data fetching) is the next phase. The admin UI, automated tests and deployment are still to come.
+**Status (11 Dec 2026):** ~88% complete. The member app runs fully on the live API; the admin area foundation is in place and the admin screens are in progress.
 
 ---
 
-## 🧭 What it does
+## Contents
 
-| Area | Customer | Admin |
-|---|---|---|
-| Catalogue | Browse, search and filter books; book details, reviews, wishlist | Manage books, genres, stock, damaged copies |
-| Loans | Borrow (within plan limits), renew, return; see due dates and overdue status | Check out for a user, update overdue loans, search loans |
-| Reservations | Join a queue for books on loan, cancel, see queue position | Fulfil reservations |
-| Fines | See overdue / damage / loss fines and pay them online | Create and waive fines |
-| Subscriptions | Choose a plan (books allowed, days per book), view usage, cancel | Manage plans |
-| Account | Sign up, log in, forgot / reset password, profile | User list |
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [Architecture](#architecture)
+- [Repository structure](#repository-structure)
+- [Getting started](#getting-started)
+- [Background jobs](#background-jobs)
+- [Payments (test mode)](#payments-test-mode)
+- [API documentation](#api-documentation)
+- [Development workflow](#development-workflow)
+- [Roadmap](#roadmap)
+- [Known limitations](#known-limitations)
 
 ---
 
-## 🏗️ Architecture
+## Features
 
-```text
-┌──────────────────────────┐   HTTPS / JSON + JWT   ┌──────────────────────────────┐
-│  React frontend (Vite)   │ ─────────────────────► │  Spring Boot REST API        │
-│  localhost:5173          │ ◄───────────────────── │  localhost:8090              │
-└──────────────────────────┘                        │  Controller → Service →      │
-            ▲                                        │  Repository (JPA)            │
-            │ redirect: /payment/result,             └──────────────┬───────────────┘
-            │           /reset-password                             │
-┌───────────┴──────────────┐                        ┌───────────────▼──────────────┐
-│  Razorpay payment link   │ ◄── create / verify ── │  MySQL 8                     │
-└──────────────────────────┘                        └──────────────────────────────┘
-                                                     + SMTP for reset-password emails
+### Members
+
+| Area          | What a member can do                                                                                              |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Account       | Sign up, log in (JWT), forgot / reset password by email, profile, log out                                         |
+| Catalogue     | Browse and search books, filter by genre (including sub-genres) and availability, sort, paginate                  |
+| Book details  | Cover, details, availability, reviews with rating breakdown, wishlist toggle                                      |
+| Borrowing     | Borrow (limits come from the active plan), choose loan length, return, renew (max 2, not when others are waiting) |
+| Reservations  | Join a queue when no copies are free, see queue position, collect a held copy, cancel, reserve again              |
+| Wishlist      | Save books, reserve unavailable ones from the wishlist                                                            |
+| Fines         | See overdue / damage / loss fines with totals and filters, pay online                                             |
+| Subscriptions | Compare plans, subscribe and pay online, see usage, cancel (with clear confirmation)                              |
+| Reviews       | Write, edit and delete one review per book (only after returning it)                                              |
+| Dashboard     | Current loans, reservations, books read, outstanding fines, reading goal                                          |
+
+### Administrators
+
+| Area                                                                | Status         |
+| ------------------------------------------------------------------- | -------------- |
+| Admin area with its own menu and route guard                        | ✅ done        |
+| Library overview (active books, available now, active reservations) | ✅ done        |
+| Books management (add, edit, deactivate/restore, damaged copies)    | 🚧 in progress |
+| Loans (search, check out for a member, return with condition)       | ⏳ planned     |
+| Fines (create, waive) and reservations (fulfil)                     | ⏳ planned     |
+| Users, payments, subscriptions (read-only lists)                    | ⏳ planned     |
+
+### Business rules worth knowing
+
+- **Reservation holds:** when a copy is returned, the first person in the queue is promoted to _available_ and the copy is **held** for them for 48 hours. Only they can borrow it. Uncollected holds expire and pass to the next person.
+- **Borrowing is blocked** without an active plan, with an overdue loan, or with unpaid fines.
+- **Late returns** create an overdue fine (per-day rate, capped at the book price). Damaged or lost returns create their own fines.
+- **One fine per loan and type**, enforced by a database unique constraint.
+
+---
+
+## Tech stack
+
+| Layer                 | Technology                                                                                      |
+| --------------------- | ----------------------------------------------------------------------------------------------- |
+| Frontend              | React 19, Vite, React Router, Material UI, Tailwind CSS, Axios, pnpm                            |
+| Backend               | Java 21, Spring Boot 4.1, Spring Security (JWT), Spring Data JPA / Hibernate 7, Bean Validation |
+| Mapping & boilerplate | MapStruct, Lombok                                                                               |
+| Database              | MySQL 8                                                                                         |
+| Payments              | Razorpay (test mode, payment links)                                                             |
+| Email                 | Spring Mail (password reset)                                                                    |
+| API docs & ops        | springdoc OpenAPI (Swagger UI), Spring Boot Actuator                                            |
+| Scheduling            | Spring `@Scheduled`                                                                             |
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U[Browser<br/>React + Vite :5173] -- "REST + JWT" --> C[Controllers]
+    subgraph Spring Boot API :8090
+      C --> S[Services<br/>business rules, @Transactional]
+      S --> R[Repositories<br/>Spring Data JPA]
+      J[Scheduled jobs] --> S
+      S --> G[RazorpayService]
+      S --> M[EmailService]
+    end
+    R --> DB[(MySQL)]
+    G -- "payment links / verify" --> RZ[Razorpay]
+    RZ -- "redirect after payment" --> C
 ```
 
-- Stateless auth with JWT; roles `CUSTOMER` and `ADMIN`.
-- Payments go through Razorpay payment links; Razorpay returns to the backend, which verifies and redirects to the frontend result page.
+- **Thin controllers, business logic in services**, data access in repositories.
+- **Security in two layers:** URL rules in `SecurityConfig` plus ownership checks in services (members can only see or change their own data). The frontend route guards are for user experience only.
+- **Global exception handler** turns domain exceptions into consistent JSON (`message`, `status`) with the right HTTP status (400, 403, 404, 409, 503…).
+- **DTOs everywhere**: entities are never returned directly.
 
 ---
 
-## 📁 Repository Structure
+## Repository structure
 
-```text
-.
-├── Library_Backend/    # Spring Boot REST API  → see Library_Backend/README.md
-├── Library_Frontend/   # React client          → see Library_Frontend/README.md
-├── docs/               # Learning notes
-└── README.md
+```
+Library_Management_System_FullStack_React_SpringBoot_JWT/
+├── Library_Backend/          Spring Boot API (Maven)
+│   └── src/main/java/com/charu/library_management_system/
+│       ├── config/           security, OpenAPI
+│       ├── controller/       REST endpoints
+│       ├── dto/              request / response objects
+│       ├── enums/            statuses and types
+│       ├── events/           payment events
+│       ├── exception/        custom exceptions + global handler
+│       ├── mapper/           MapStruct mappers
+│       ├── models/           JPA entities
+│       ├── repository/       Spring Data repositories
+│       ├── scheduler/        scheduled jobs
+│       ├── security/         JWT filter and helpers
+│       └── service/          interfaces, implementations, gateway (Razorpay)
+├── Library_Frontend/         React app (see its own README)
+└── docs/                     project notes
 ```
 
 ---
 
-## 🚀 Running Locally
+## Getting started
 
-### 1. Backend
+### Prerequisites
 
-Prerequisites: Java 21, Maven (or the included wrapper), MySQL 8.
+- Java 21 and Maven (or IntelliJ IDEA)
+- Node.js (LTS) and pnpm
+- MySQL 8
+- A Razorpay **test** account (only needed to try payments)
 
-1. Create a MySQL database.
-2. Create `Library_Backend/.env` (git-ignored) with your own values for the variables referenced in `application.properties` – database credentials, JWT secret, mail credentials, Razorpay keys and the initial admin password. **Never commit this file.**
-3. Run:
+### 1. Clone
+
+```bash
+git clone https://github.com/CharuBohra/Library_Management_System_FullStack_React_SpringBoot_JWT.git
+cd Library_Management_System_FullStack_React_SpringBoot_JWT
+```
+
+### 2. Database
+
+Create an empty database (Hibernate creates the tables on first run):
+
+```sql
+CREATE DATABASE library_management_system;
+```
+
+### 3. Backend
+
+Create `Library_Backend/.env` with the values referenced by the `${...}` placeholders in `application.properties`: database connection, JWT secret, Razorpay **test** key id and secret, mail account, and the initial admin account.
+
+> ⚠️ `.env` contains secrets. It is git-ignored: never commit it or share it.
+
+Run the application from IntelliJ, or:
 
 ```bash
 cd Library_Backend
 ./mvnw spring-boot:run
 ```
 
-The API starts on **http://localhost:8090**. Full details: [Library_Backend/README.md](Library_Backend/README.md).
+Check it is up: <http://localhost:8090/actuator/health> → `{"status":"UP"}`
 
-### 2. Frontend
-
-Prerequisites: Node.js 20+, pnpm.
+### 4. Frontend
 
 ```bash
 cd Library_Frontend
 pnpm install
+cp .env.example .env.development   # VITE_API_URL=http://localhost:8090
 pnpm dev
 ```
 
-The app opens on **http://localhost:5173**. It currently runs on mock data, so the backend isn't required yet. Full details: [Library_Frontend/README.md](Library_Frontend/README.md).
+Open <http://localhost:5173>. Log in with the admin account from `.env` to reach the admin area (`/admin`), or sign up as a member.
 
 ---
 
-## 📊 Progress
+## Background jobs
 
-| Area | Status |
-|---|---|
-| Backend API (auth, catalogue, loans, reservations, fines, subscriptions, payments) | 🟢 ~80% – known gaps listed in the backend README |
-| Frontend – customer screens (13) | 🟢 Built on mock data |
-| Frontend ↔ API integration (axios, JWT, protected routes) | ⬜ Next |
-| Frontend – admin area | ⬜ Not started |
-| Automated tests (JUnit/Mockito, Vitest/RTL) | ⬜ Manual Postman testing only so far |
-| Deployment (Docker, CI/CD, hosting) | ⬜ Not started |
+| Job                 | Schedule     | What it does                                                                                      |
+| ------------------- | ------------ | ------------------------------------------------------------------------------------------------- |
+| Overdue loans       | daily 00:05  | `CHECKED_OUT` loans past their due date → `OVERDUE`                                               |
+| Subscription expiry | daily 00:10  | active plans past their end date → inactive                                                       |
+| Reservation holds   | hourly       | expired holds → `EXPIRED`, copy passed to the next person in the queue                            |
+| Stale payments      | hourly (:30) | payments not completed within 24 hours → failed; unpaid subscription attempts marked as cancelled |
 
----
-
-## 🗺️ Roadmap
-
-1. **Frontend polish** – shared components on older pages, Dashboard data, mobile navigation.
-2. **API integration** – API client, login and token handling, protected routes, replace mock data page by page.
-3. **Backend hardening** – scheduled jobs (overdue loans, subscription expiry, reservation holds), Razorpay webhooks, validation on all request DTOs, Flyway migrations.
-4. **Admin UI.**
-5. **Tests** – service unit tests and integration tests; frontend component tests.
-6. **Deployment** – Docker, GitHub Actions, cloud hosting.
+All schedules and limits are in `application.properties` (`app.jobs.*`, `app.reservation.hold-hours`, `app.payments.stale-after-hours`). Every job is idempotent: running it twice changes nothing the second time.
 
 ---
 
-## 🔐 Security Notes
+## Payments (test mode)
 
-- Secrets are read from environment variables / a git-ignored `.env`; none are committed.
-- Passwords are hashed with BCrypt; JWTs expire after 1 hour (no refresh tokens yet).
-- Users can only act on their own loans, fines and subscriptions; admin endpoints are role-protected.
+1. The member clicks **Pay** (fine) or **Choose plan** (subscription).
+2. The backend creates a payment record and a Razorpay payment link.
+3. The browser goes to Razorpay's test checkout.
+4. Razorpay redirects to the backend, which **verifies the payment with Razorpay** before updating anything.
+5. The backend redirects to `/payment/result`, which shows the **server's** status (not the URL's).
+
+Gateway failures return **503** with a friendly message. Only `rzp_test_` keys are used in this project.
 
 ---
 
-## 👩‍💻 Author
+## API documentation
 
-Built by **Charu Bohra** as a full-stack learning and portfolio project.
+- Swagger UI: <http://localhost:8090/swagger-ui.html>
+- A Postman collection with an environment (`LBS Local`) is used for manual testing. Tokens are kept in the local environment only and are not committed.
+
+---
+
+## Development workflow
+
+- One **feature branch** per change (`feat/…`, `fix/…`, `chore/…`, `docs/…`), merged into `main` through a **pull request**
+- **Conventional commits**: `feat(frontend): …`, `fix(backend): …`, `refactor(…)`, `docs: …`
+- `pnpm lint` must pass before a frontend PR
+- Secrets stay in `.env` files that are git-ignored
+
+---
+
+## Roadmap
+
+| Phase                         | Scope                                                               | Target         |
+| ----------------------------- | ------------------------------------------------------------------- | -------------- |
+| ✅ Member app on the live API | all member pages and actions, payments                              | done           |
+| ✅ Backend hardening          | scheduled jobs, reservation holds, payment clean-up, 503 handling   | done           |
+| 🚧 Admin UI                   | books, loans, fines, reservations, read-only lists                  | late Dec 2026  |
+| ⏳ Tests                      | JUnit + Mockito services, controller tests, frontend tests (Vitest) | early Jan 2027 |
+| ⏳ CI and deployment          | GitHub Actions (lint, build, tests), hosting, production config     | mid Jan 2027   |
+
+---
+
+## Known limitations
+
+- No Razorpay **webhook** yet: if a member pays and closes the tab before the redirect, the payment is confirmed only by a later check.
+- Cancelling a subscription ends it **immediately** with no refund.
+- Average rating is calculated from the first page of reviews.
+- The overdue job loads related rows per loan (N+1); a bulk update is planned.
+
+---
+
+## Author
+
+**Charu Bohra** – learning and portfolio project.
