@@ -9,6 +9,7 @@ import com.charu.library_management_system.dto.responseDTO.PageResponseDTO;
 import com.charu.library_management_system.service.BookService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import okhttp3.Response;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -78,6 +79,7 @@ public class BookController {
             @RequestParam(required = false) String searchTerm,
             @RequestParam(required = false) Long genreId,
             @RequestParam(required = false , defaultValue = "false") Boolean availableOnly,
+            @RequestParam(required = false,defaultValue = "false") Boolean includeInactive,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int pageSize,
             @RequestParam(defaultValue = "createdAt") String sortBy,
@@ -87,6 +89,7 @@ public class BookController {
         bookSearchRequestDTO.setSearchTerm(searchTerm);
         bookSearchRequestDTO.setGenreId(genreId);
         bookSearchRequestDTO.setAvailableOnly(availableOnly);
+        bookSearchRequestDTO.setIncludeInactive(includeInactive);
         bookSearchRequestDTO.setPage(page);
         bookSearchRequestDTO.setPageSize(pageSize);
         bookSearchRequestDTO.setSortBy(sortBy);
@@ -123,6 +126,12 @@ public class BookController {
     public ResponseEntity<BookDTO> writeOffDamagedBooks(@PathVariable("bookId") Long bookId)
     {
         BookDTO book = bookService.writeOffDamagedCopy(bookId);
+        return ResponseEntity.ok(book);
+    }
+
+    @PostMapping("/{bookId}/restore")
+    public ResponseEntity<BookDTO> restoreBook(@PathVariable("bookId") Long bookId){
+        BookDTO book = bookService.restoreBook(bookId);
         return ResponseEntity.ok(book);
     }
 }

@@ -13,6 +13,8 @@ import lombok.*;
 
     private Boolean availableOnly;
 
+    private Boolean includeInactive;
+
     private Integer page=0;
 
     private Integer pageSize = 20;

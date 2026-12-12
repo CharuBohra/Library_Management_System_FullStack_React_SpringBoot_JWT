@@ -12,6 +12,7 @@ import com.charu.library_management_system.repository.BookLoanRepository;
 import com.charu.library_management_system.repository.BookRepository;
 import com.charu.library_management_system.repository.GenreRepository;
 import com.charu.library_management_system.service.BookService;
+import com.charu.library_management_system.service.ReservationQueueService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -20,6 +21,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -35,6 +38,7 @@ public class BookServiceImpl implements BookService {
     private final GenreRepository genreRepository;
     private final BookMapper bookMapper;
     private final BookLoanRepository bookLoanRepository;
+    private final ReservationQueueService reservationQueueService;
 
     private static final Set<String> ALLOWED_SORT_FIELDS =
             Set.of("createdAt", "title", "author", "publicationDate", "availableCopies");
@@ -100,6 +104,7 @@ public class BookServiceImpl implements BookService {
 
         int oldTotal = book.getTotalCopies();
         int newTotal = updateBookDTO.getTotalCopies();
+        int oldAvailable = book.getAvailableCopies();
         int newAvailable = book.getAvailableCopies()+(newTotal-oldTotal);
 
         if(newAvailable<0)
@@ -119,6 +124,9 @@ public class BookServiceImpl implements BookService {
         }
 
         Book updatedBook = bookRepository.save(book);
+        if(newAvailable>oldAvailable){
+            serveQueue(book.getId());
+        }
 
         return bookMapper.toDTO(updatedBook);
     }
@@ -157,9 +165,11 @@ public class BookServiceImpl implements BookService {
                 bookSearchRequestDTO.getSortDirection()
         );
 
+        boolean includeInactive = Boolean.TRUE.equals(bookSearchRequestDTO.getIncludeInactive()) && isCurrentUserAdmin();
         Page<Book> bookPage = bookRepository.searchBooksWithFilters(bookSearchRequestDTO.getSearchTerm(),
                 bookSearchRequestDTO.getGenreId(),
                 Boolean.TRUE.equals(bookSearchRequestDTO.getAvailableOnly()),
+                includeInactive,
                 pageable);
 
         return convertToPageResponse(bookPage);
@@ -193,6 +203,7 @@ public class BookServiceImpl implements BookService {
         book.setAvailableCopies(book.getAvailableCopies()+1);
 
         Book savedBook = bookRepository.save(book);
+        serveQueue(savedBook.getId());
         return bookMapper.toDTO(savedBook);
     }
 
@@ -213,6 +224,30 @@ public class BookServiceImpl implements BookService {
 
         Book savedBook = bookRepository.save(book);
         return bookMapper.toDTO(savedBook);
+    }
+
+    @Override
+    @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
+    public BookDTO restoreBook(Long bookId) {
+        Book book = bookRepository.findById(bookId)
+                .orElseThrow(()-> new BookNotFoundException("Book not found with id "+bookId));
+
+        book.setActive(true);
+        Book savedBook = bookRepository.save(book);
+        serveQueue(savedBook.getId());
+        return bookMapper.toDTO(savedBook);
+    }
+
+    private Boolean isCurrentUserAdmin(){
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth!=null && auth.getAuthorities().stream().anyMatch(a-> a.getAuthority().equals("ROLE_ADMIN"));
+    }
+
+    private void serveQueue(Long bookId){
+        while (reservationQueueService.promoteNextInQueue(bookId)) {
+            //Empty because promoteNext in Queue return boolean , when there is no book or no person to take book , it will return false for it
+        }
     }
 
     private Pageable createPageable(int page , int pageSize , String sortBy , String sortDirection)

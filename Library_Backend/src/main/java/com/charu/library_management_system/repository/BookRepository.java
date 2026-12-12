@@ -27,11 +27,12 @@ public interface BookRepository extends JpaRepository<Book,Long> {
                 "lower(b.author) like lower(concat('%', :searchTerm, '%'))) AND " +
             "(:genreId is null or b.genre.id = :genreId OR pg.id = :genreId) AND "+
             "(:availableOnly = false or b.availableCopies > 0) AND "+
-            "b.active = true")
+            "(:includeInactive = true OR b.active = true)")
     Page<Book> searchBooksWithFilters(
             @Param("searchTerm") String searchTerm,
             @Param("genreId") Long genreId,
             @Param("availableOnly") Boolean availableOnly,
+            @Param("includeInactive") Boolean includeInactive,
             Pageable pageable
     );
 
