@@ -31,4 +31,6 @@ public interface BookService {
     BookDTO repairDamagedCopy(Long bookId);
 
     BookDTO writeOffDamagedCopy(Long bookId);
+
+    BookDTO restoreBook(Long bookId);
 }
