@@ -30,19 +30,19 @@ public class ReservationQueueServiceImpl implements ReservationQueueService {
 
     @Override
     @Transactional
-    public void promoteNextInQueue(Long bookId) {
+    public boolean promoteNextInQueue(Long bookId) {
         Book book = bookRepository.findById(bookId)
                 .orElseThrow(()-> new BookNotFoundException("Book not found for id "+bookId));
 
         //1.Early return if copies are not available
         if(book.getAvailableCopies()<=0){
-            return;
+            return false;
         }
 
         //2. Get Reservation queue and check if there is queue for book or not - who is first in queue?
         Optional<Reservation> next = reservationRepository.findFirstByBookIdAndStatusOrderByReservedAtAsc(bookId, ReservationStatus.PENDING);
         if(next.isEmpty()){
-            return;
+            return false;
         }
 
         //3. Move them from PENDING-> AVAILABLE , hold the book for the user
@@ -66,6 +66,8 @@ public class ReservationQueueServiceImpl implements ReservationQueueService {
         bookRepository.save(book);
 
         log.info("Reservation {} for book {} available until {}",reservation.getId(),book.getId(),reservation.getAvailableUntil());
+
+        return true;
     }
 
     @Override
