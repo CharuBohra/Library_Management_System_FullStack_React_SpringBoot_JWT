@@ -10,6 +10,8 @@ import {
   MenuItem,
   Select,
   Switch,
+  TablePagination,
+  TableSortLabel,
   TextField,
 } from "@mui/material";
 import { useState } from "react";
@@ -19,20 +21,34 @@ import { getErrorMessage } from "../../../utils/getErrorMessage";
 import { getGenres } from "../../../api/genreApi";
 import BookRow from "./BookRow";
 
+const COLUMNS = [
+  { label: "Title", field: "title" },
+  { label: "Author", field: "author" },
+  { label: "Genre", field: null },
+  { label: "Copies", field: "availableCopies" },
+  { label: "Damaged", field: null },
+  { label: "Status", field: null },
+  { label: "Action", field: null, srOnly: true },
+];
+
 const AdminBookPage = () => {
   const [selectedGenreId, setSelectedGenreId] = useState("");
   const [includeInactive, setIncludeInactive] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [reloadCount, setReloadCount] = useState(0);
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(15);
+  const [sortBy, setSortBy] = useState("createdAt");
+  const [sortDirection, setSortDirection] = useState("DESC");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [genres, setGenres] = useState([]);
   const [result, setResult] = useState({
     key: null,
     books: [],
-    total: null,
+    total: 0,
     error: null,
   });
-  const requestKey = `${reloadCount} | ${selectedGenreId}| ${debouncedSearch} | ${includeInactive}`;
+  const requestKey = `${reloadCount} | ${selectedGenreId}|${page}|${pageSize}|${sortBy}|${sortDirection}| ${debouncedSearch} | ${includeInactive}`;
 
   useEffect(() => {
     let ignore = false;
@@ -58,8 +74,10 @@ const AdminBookPage = () => {
           genreId: selectedGenreId || undefined,
           includeInactive,
           searchTerm: debouncedSearch || undefined,
-          page: 0,
-          pageSize: 20,
+          page,
+          pageSize,
+          sortBy,
+          sortDirection,
         });
         if (!ignore) {
           setResult({
@@ -84,11 +102,21 @@ const AdminBookPage = () => {
     return () => {
       ignore = true;
     };
-  }, [requestKey, selectedGenreId, includeInactive, debouncedSearch]);
+  }, [
+    requestKey,
+    selectedGenreId,
+    page,
+    pageSize,
+    sortBy,
+    sortDirection,
+    includeInactive,
+    debouncedSearch,
+  ]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchTerm.trim());
+      setPage(0);
     }, 400);
 
     return () => {
@@ -98,68 +126,84 @@ const AdminBookPage = () => {
 
   const handleGenreChange = (genreId) => {
     setSelectedGenreId(genreId);
+    setPage(0);
+  };
+
+  const handlePageChange = (_, newPage) => {
+    setPage(newPage);
+  };
+
+  const handleRowsPerPageChange = (event) => {
+    setPageSize(Number(event.target.value));
+    setPage(0);
+  };
+
+  const handleSort = (field) => {
+    if (field === sortBy) {
+      // Rule 1: same column → flip the direction
+      setSortDirection((prev) => (prev === "ASC" ? "DESC" : "ASC"));
+    } else {
+      // Rule 2: new column → switch to it, start A→Z
+      setSortBy(field);
+      setSortDirection("ASC");
+    }
+    setPage(0); //return to page 0 , for any change in order
   };
 
   const loading = result.key !== requestKey;
   const visibleBooks = result.books;
 
-  const renderBooks = () => {
+  const renderBody = () => {
     // 1. Loading
     if (loading) {
       return (
-        <div className="p-8 text-gray-600 text-center">Loading your fines…</div>
+        <tr>
+          <td
+            colSpan={COLUMNS.length}
+            className="p-8 text-gray-600 text-center"
+          >
+            Loading Books...
+          </td>
+        </tr>
       );
     }
     // 2. Error
     if (result.error) {
       return (
-        <div
-          role="alert"
-          className="p-6 rounded-xl bg-red-50 text-red-700 text-center border border-red-700 flex flex-col items-center gap-3"
-        >
-          <p className="text-red-700 font-semibold">{result.error}</p>
-          <button
-            type="button"
-            onClick={() => setReloadCount((prev) => prev + 1)}
-            className="px-4 py-2 text-white rounded-lg font-semibold bg-indigo-600 hover:bg-indigo-700 "
-          >
-            Try again
-          </button>
-        </div>
+        <tr>
+          <td colSpan={COLUMNS.length} className="p-6">
+            <div
+              role="alert"
+              className="rounded-xl bg-red-50 text-red-700 text-center border border-red-700 flex flex-col items-center gap-3"
+            >
+              <p className="text-red-700 font-semibold">{result.error}</p>
+              <button
+                type="button"
+                onClick={() => setReloadCount((prev) => prev + 1)}
+                className="px-4 py-2 text-white rounded-lg font-semibold bg-indigo-600 hover:bg-indigo-700 "
+              >
+                Try again
+              </button>
+            </div>
+          </td>
+        </tr>
       );
     }
 
     // 3.no data
     if (visibleBooks.length === 0) {
       return (
-        <p className="p-8 text-center text-gray-500">
-          No fines match these filters.
-        </p>
+        <tr>
+          <td
+            colSpan={COLUMNS.length}
+            className="p-8 text-gray-600 text-center"
+          >
+            No books match these filters.
+          </td>
+        </tr>
       );
     }
-
-    return (
-      <table className=" w-full min-w-[860px] text-sm">
-        <thead className="bg-gray-50 border-b border-gray-200">
-          <tr className="uppercase tracking-wide font-semibold text-xs text-left">
-            <th className="px-4 py-3">Title</th>
-            <th className="px-4 py-3">Author</th>
-            <th className="px-4 py-3">Genre</th>
-            <th className="px-4 py-3">Copies</th>
-            <th className="px-4 py-3">Damaged</th>
-            <th className="px-4 py-3">Status</th>
-            <th className="px-4 py-3 w-40">
-              <span className="sr-only">Action</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {visibleBooks.map((book) => (
-            <BookRow key={book.id} book={book} />
-          ))}
-        </tbody>
-      </table>
-    );
+    return visibleBooks.map((book) => <BookRow key={book.id} book={book} />);
   };
 
   return (
@@ -258,13 +302,74 @@ const AdminBookPage = () => {
               control={
                 <Switch
                   checked={includeInactive}
-                  onChange={(e) => setIncludeInactive(e.target.checked)}
+                  onChange={(e) => {
+                    setIncludeInactive(e.target.checked);
+                    setPage(0);
+                  }}
                 />
               }
               label="Include Inactive"
             />
           </div>
-          <div className="relative overflow-x-auto">{renderBooks()}</div>
+          <div className="relative overflow-x-auto">
+            <table className=" w-full min-w-[860px] text-sm">
+              <thead className="bg-gray-50 border-b border-gray-200">
+                <tr className="uppercase tracking-wide font-semibold text-xs text-left">
+                  {COLUMNS.map((col) => {
+                    const isActive = col.field === sortBy;
+
+                    return (
+                      <th
+                        key={col.label}
+                        className="px-4 py-3"
+                        aria-sort={
+                          isActive
+                            ? sortDirection === "ASC"
+                              ? "ascending"
+                              : "descending"
+                            : undefined
+                        }
+                      >
+                        {col.field ? (
+                          <TableSortLabel
+                            active={isActive}
+                            direction={
+                              isActive ? sortDirection.toLowerCase() : "asc"
+                            }
+                            onClick={() => handleSort(col.field)}
+                            sx={{
+                              "& .MuiTableSortLabel-icon": { opacity: 0.3 }, // faint on inactive columns
+                              "&.Mui-active .MuiTableSortLabel-icon": {
+                                opacity: 1,
+                              }, // full on the active one
+                            }}
+                          >
+                            {col.label}
+                          </TableSortLabel>
+                        ) : col.srOnly ? (
+                          <span className="sr-only">{col.label}</span>
+                        ) : (
+                          col.label
+                        )}
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <tbody>{renderBody()}</tbody>
+            </table>
+          </div>
+          {!result.error && result.total > 0 && (
+            <TablePagination
+              component="div"
+              count={result.total}
+              page={page}
+              rowsPerPage={pageSize}
+              rowsPerPageOptions={[10, 15, 20, 50]}
+              onPageChange={handlePageChange}
+              onRowsPerPageChange={handleRowsPerPageChange}
+            />
+          )}
         </div>
       </PageContainer>
     </div>
