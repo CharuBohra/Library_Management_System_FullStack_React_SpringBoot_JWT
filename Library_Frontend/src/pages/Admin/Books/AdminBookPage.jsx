@@ -103,8 +103,67 @@ const AdminBookPage = () => {
   const loading = result.key !== requestKey;
   const visibleBooks = result.books;
 
+  const renderBooks = () => {
+    // 1. Loading
+    if (loading) {
+      return (
+        <div className="p-8 text-gray-600 text-center">Loading your fines…</div>
+      );
+    }
+    // 2. Error
+    if (result.error) {
+      return (
+        <div
+          role="alert"
+          className="p-6 rounded-xl bg-red-50 text-red-700 text-center border border-red-700 flex flex-col items-center gap-3"
+        >
+          <p className="text-red-700 font-semibold">{result.error}</p>
+          <button
+            type="button"
+            onClick={() => setReloadCount((prev) => prev + 1)}
+            className="px-4 py-2 text-white rounded-lg font-semibold bg-indigo-600 hover:bg-indigo-700 "
+          >
+            Try again
+          </button>
+        </div>
+      );
+    }
+
+    // 3.no data
+    if (visibleBooks.length === 0) {
+      return (
+        <p className="p-8 text-center text-gray-500">
+          No fines match these filters.
+        </p>
+      );
+    }
+
+    return (
+      <table className=" w-full min-w-[860px] text-sm">
+        <thead className="bg-gray-50 border-b border-gray-200">
+          <tr className="uppercase tracking-wide font-semibold text-xs text-left">
+            <th className="px-4 py-3">Title</th>
+            <th className="px-4 py-3">Author</th>
+            <th className="px-4 py-3">Genre</th>
+            <th className="px-4 py-3">Copies</th>
+            <th className="px-4 py-3">Damaged</th>
+            <th className="px-4 py-3">Status</th>
+            <th className="px-4 py-3 w-40">
+              <span className="sr-only">Action</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {visibleBooks.map((book) => (
+            <BookRow key={book.id} book={book} />
+          ))}
+        </tbody>
+      </table>
+    );
+  };
+
   return (
-    <div className="min-h-screen bg-linear-to-br from-indigo-50 via-white to-purple-50 py-8">
+    <div className="min-h-screen bg-linear-to-br from-indigo-50 via-white to-purple-50 ">
       <PageContainer>
         <PageHeader
           icon={<MenuBook sx={{ fontSize: 56, color: "#A5B4FC" }} />}
@@ -121,7 +180,6 @@ const AdminBookPage = () => {
                 fontWeight: 600,
                 "&:hover": {
                   bgcolor: "#4338CA",
-                  //   bgcolor: "rgba(102,126,234,0.05)",
                 },
                 "&.Mui-disabled": {
                   bgcolor: "#C7D2FE", // light indigo
@@ -133,9 +191,9 @@ const AdminBookPage = () => {
             </Button>
           }
         />
-        <div className="bg-white rounded-xl shadow-sm border border-gray-300 overflow-hidden p-4">
-          {/* Search and sort  */}
-          <div className="flex flex-col md:flex-row gap-4">
+        <div className="bg-white rounded-xl shadow-sm border border-gray-300 overflow-hidden">
+          {/* Search and Genre Filter  */}
+          <div className="flex flex-col md:flex-row items-center gap-4 mb-4 p-4">
             {/* Search Bar */}
             <div className="flex-1">
               <TextField
@@ -167,12 +225,12 @@ const AdminBookPage = () => {
             {/* Genre Dropdown */}
             <div className="md:w-64">
               <FormControl fullWidth>
-                <InputLabel id="genre-label">Genres</InputLabel>
+                <InputLabel id="genre-label">Genre</InputLabel>
                 <Select
                   labelId="genre-label"
                   id="genre-select"
                   value={selectedGenreId}
-                  label="Genres"
+                  label="Genre"
                   onChange={(e) => handleGenreChange(e.target.value)}
                   sx={{
                     "& .MuiOutlinedInput-notchedOutline": {
@@ -206,26 +264,7 @@ const AdminBookPage = () => {
               label="Include Inactive"
             />
           </div>
-          <table className=" w-full min-w-[860px] text-sm">
-            <thead className="bg-gray-50 border-b border-gray-200">
-              <tr className="uppercase tracking-wide font-semibold text-xs text-left">
-                <th className="px-4 py-3">Title</th>
-                <th className="px-4 py-3">Author</th>
-                <th className="px-4 py-3">Genre</th>
-                <th className="px-4 py-3">Copies</th>
-                <th className="px-4 py-3">Damaged</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 w-40">
-                  <span className="sr-only">Action</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibleBooks.map((book) => (
-                <BookRow key={book.id} book={book} />
-              ))}
-            </tbody>
-          </table>
+          <div className="relative overflow-x-auto">{renderBooks()}</div>
         </div>
       </PageContainer>
     </div>
