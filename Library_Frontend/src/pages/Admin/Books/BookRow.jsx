@@ -11,7 +11,7 @@ const colorCopies = (availableCopies) => {
   }
   return { classes: "text-gray-600" };
 };
-const BookRow = ({ book }) => {
+const BookRow = ({ book, onEdit }) => {
   return (
     <tr className="border-b border-gray-200 last:border-0 hover:bg-gray-50">
       <td className="px-4 py-3">
@@ -43,7 +43,7 @@ const BookRow = ({ book }) => {
         <Button
           variant="outlined"
           size="small"
-          disabled
+          onClick={() => onEdit(book)}
           sx={{
             whiteSpace: "nowrap",
             color: "#4F46E5",

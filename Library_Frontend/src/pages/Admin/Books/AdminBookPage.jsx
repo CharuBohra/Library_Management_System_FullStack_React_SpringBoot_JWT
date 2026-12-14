@@ -16,10 +16,11 @@ import {
 } from "@mui/material";
 import { useState } from "react";
 import { useEffect } from "react";
-import { getBooks } from "../../../api/bookApi";
+import { addBook, getBooks, updateBook } from "../../../api/bookApi";
 import { getErrorMessage } from "../../../utils/getErrorMessage";
 import { getGenres } from "../../../api/genreApi";
 import BookRow from "./BookRow";
+import BookFormDialog from "./BookFormDialog";
 
 const COLUMNS = [
   { label: "Title", field: "title" },
@@ -42,6 +43,11 @@ const AdminBookPage = () => {
   const [sortDirection, setSortDirection] = useState("DESC");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [genres, setGenres] = useState([]);
+
+  const [bookBusy, setBookBusy] = useState(false);
+  const [bookError, setBookError] = useState(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingBook, setEditingBook] = useState(null);
   const [result, setResult] = useState({
     key: null,
     books: [],
@@ -150,6 +156,43 @@ const AdminBookPage = () => {
     setPage(0); //return to page 0 , for any change in order
   };
 
+  const handleSaveBook = async (body) => {
+    setBookBusy(true);
+    setBookError(null);
+    try {
+      if (editingBook) {
+        const updatedBook = await updateBook(editingBook.id, body);
+
+        setResult((prev) => ({
+          ...prev,
+          books: prev.books.map((book) =>
+            book.id === updatedBook.id ? updatedBook : book,
+          ),
+        }));
+      } else {
+        await addBook(body);
+        setReloadCount((c) => c + 1);
+      }
+      setDialogOpen(false);
+    } catch (error) {
+      setBookError(getErrorMessage(error));
+    } finally {
+      setBookBusy(false);
+    }
+  };
+
+  const handleOpenAdd = () => {
+    setEditingBook(null);
+    setBookError(null);
+    setDialogOpen(true);
+  };
+
+  const handleOpenEdit = (book) => {
+    setEditingBook(book);
+    setBookError(null);
+    setDialogOpen(true);
+  };
+
   const loading = result.key !== requestKey;
   const visibleBooks = result.books;
 
@@ -203,7 +246,9 @@ const AdminBookPage = () => {
         </tr>
       );
     }
-    return visibleBooks.map((book) => <BookRow key={book.id} book={book} />);
+    return visibleBooks.map((book) => (
+      <BookRow key={book.id} book={book} onEdit={handleOpenEdit} />
+    ));
   };
 
   return (
@@ -216,7 +261,7 @@ const AdminBookPage = () => {
           action={
             <Button
               variant="contained"
-              disabled
+              onClick={handleOpenAdd}
               startIcon={<Add sx={{ fontSize: 18 }} />}
               sx={{
                 bgcolor: "#4F46E5",
@@ -372,6 +417,17 @@ const AdminBookPage = () => {
           )}
         </div>
       </PageContainer>
+      {dialogOpen && (
+        <BookFormDialog
+          open
+          initialBook={editingBook}
+          busy={bookBusy}
+          error={bookError}
+          genres={genres}
+          onSubmit={handleSaveBook}
+          onClose={() => setDialogOpen(false)}
+        />
+      )}
     </div>
   );
 };
