@@ -3,6 +3,8 @@ const isBlank = (text) => text.trim() === "";
 const isWholeNumber = (text) => Number.isInteger(Number(text));
 const hasMaxTwoDecimals = (text) => /^\d+(\.\d{1,2})?$/.test(text.trim());
 
+const textOrNull = (text) => (text.trim() === "" ? null : text.trim());
+const numberOrNull = (text) => (isBlank(text) ? null : Number(text));
 // takes everything it needs, returns { fieldName: "message" }
 // an empty object = the form is valid
 export const validateBook = (values, isEdit, copiesOut) => {
@@ -60,4 +62,28 @@ export const validateBook = (values, isEdit, copiesOut) => {
   }
 
   return errors;
+};
+
+export const buildBookPayload = (values, isEdit) => {
+  const payload = {
+    title: values.title.trim(),
+    author: values.author.trim(),
+    genreId: Number(values.genreId),
+    totalCopies: Number(values.totalCopies),
+    publisher: textOrNull(values.publisher),
+    language: textOrNull(values.language),
+    pages: numberOrNull(values.pages),
+    publicationDate: textOrNull(values.publicationDate),
+    description: textOrNull(values.description),
+    price: numberOrNull(values.price),
+    coverImageUrl: textOrNull(values.coverImageUrl),
+  };
+
+  // ISBN only when adding (the edit endpoint doesn't accept this)
+  if (!isEdit) {
+    payload.isbn = values.isbn.trim();
+  }
+
+  //finished body
+  return payload;
 };
