@@ -1,4 +1,6 @@
-import { Button } from "@mui/material";
+import { MoreVert } from "@mui/icons-material";
+import { Button, IconButton, Menu, MenuItem } from "@mui/material";
+import { useState } from "react";
 const colorCopies = (availableCopies) => {
   if (availableCopies === 0) {
     return { classes: "text-red-600 text-sm" };
@@ -11,7 +13,24 @@ const colorCopies = (availableCopies) => {
   }
   return { classes: "text-gray-600" };
 };
-const BookRow = ({ book, onEdit }) => {
+
+export const BOOK_ACTIONS = {
+  DEACTIVATE: "deactivate",
+  RESTORE: "restore",
+  REPAIR: "repair",
+  WRITE_OFF: "writeOff",
+};
+
+const BookRow = ({ book, busy, onEdit, onAction }) => {
+  const [menuAnchor, setMenuAnchor] = useState(null);
+
+  const openMenu = (event) => {
+    setMenuAnchor(event.currentTarget);
+  };
+
+  const closeMenu = () => {
+    setMenuAnchor(null);
+  };
   return (
     <tr className="border-b border-gray-200 last:border-0 hover:bg-gray-50">
       <td className="px-4 py-3">
@@ -43,6 +62,7 @@ const BookRow = ({ book, onEdit }) => {
         <Button
           variant="outlined"
           size="small"
+          disabled={busy}
           onClick={() => onEdit(book)}
           sx={{
             whiteSpace: "nowrap",
@@ -62,6 +82,51 @@ const BookRow = ({ book, onEdit }) => {
         >
           Edit
         </Button>
+        <IconButton
+          size="small"
+          aria-label={`More actions for ${book.title}`}
+          onClick={openMenu}
+          disabled={busy}
+        >
+          <MoreVert />
+        </IconButton>
+
+        <Menu
+          anchorEl={menuAnchor}
+          open={menuAnchor !== null}
+          onClose={closeMenu}
+        >
+          {/* menu list  */}
+          <MenuItem
+            onClick={() => {
+              closeMenu();
+              onAction(
+                book.active ? BOOK_ACTIONS.DEACTIVATE : BOOK_ACTIONS.RESTORE,
+                book,
+              );
+            }}
+          >
+            {book.active ? "Deactivate" : "Restore"}
+          </MenuItem>
+          <MenuItem
+            onClick={() => {
+              closeMenu();
+              onAction(BOOK_ACTIONS.REPAIR, book);
+            }}
+            disabled={book.damagedCopies === 0}
+          >
+            Repair one copy
+          </MenuItem>
+          <MenuItem
+            onClick={() => {
+              closeMenu();
+              onAction(BOOK_ACTIONS.WRITE_OFF, book);
+            }}
+            disabled={book.damagedCopies === 0}
+          >
+            Write off one copy
+          </MenuItem>
+        </Menu>
       </td>
     </tr>
   );

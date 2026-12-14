@@ -16,11 +16,20 @@ import {
 } from "@mui/material";
 import { useState } from "react";
 import { useEffect } from "react";
-import { addBook, getBooks, updateBook } from "../../../api/bookApi";
+import {
+  addBook,
+  deactivateBook,
+  getBooks,
+  repairDamagedCopy,
+  restoreBook,
+  updateBook,
+  writeOffDamagedCopy,
+} from "../../../api/bookApi";
 import { getErrorMessage } from "../../../utils/getErrorMessage";
 import { getGenres } from "../../../api/genreApi";
-import BookRow from "./BookRow";
+import BookRow, { BOOK_ACTIONS } from "./BookRow";
 import BookFormDialog from "./BookFormDialog";
+import ConfirmDialog from "../../components/ConfirmDialog";
 
 const COLUMNS = [
   { label: "Title", field: "title" },
@@ -48,6 +57,9 @@ const AdminBookPage = () => {
   const [bookError, setBookError] = useState(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingBook, setEditingBook] = useState(null);
+  const [pendingAction, setPendingAction] = useState(null);
+  const [actionBusyId, setActionBusyId] = useState(null);
+  const [actionError, setActionError] = useState(null);
   const [result, setResult] = useState({
     key: null,
     books: [],
@@ -56,6 +68,14 @@ const AdminBookPage = () => {
   });
   const requestKey = `${reloadCount} | ${selectedGenreId}|${page}|${pageSize}|${sortBy}|${sortDirection}| ${debouncedSearch} | ${includeInactive}`;
 
+  const replaceBookInList = (updatedBook) => {
+    setResult((prev) => ({
+      ...prev,
+      books: prev.books.map((book) =>
+        book.id === updatedBook.id ? updatedBook : book,
+      ),
+    }));
+  };
   useEffect(() => {
     let ignore = false;
     const load = async () => {
@@ -130,6 +150,9 @@ const AdminBookPage = () => {
     };
   }, [searchTerm]);
 
+  const isDeactivate = pendingAction?.action === BOOK_ACTIONS.DEACTIVATE;
+  const pendingBook = pendingAction?.book;
+
   const handleGenreChange = (genreId) => {
     setSelectedGenreId(genreId);
     setPage(0);
@@ -162,13 +185,7 @@ const AdminBookPage = () => {
     try {
       if (editingBook) {
         const updatedBook = await updateBook(editingBook.id, body);
-
-        setResult((prev) => ({
-          ...prev,
-          books: prev.books.map((book) =>
-            book.id === updatedBook.id ? updatedBook : book,
-          ),
-        }));
+        replaceBookInList(updatedBook);
       } else {
         await addBook(body);
         setReloadCount((c) => c + 1);
@@ -191,6 +208,55 @@ const AdminBookPage = () => {
     setEditingBook(book);
     setBookError(null);
     setDialogOpen(true);
+  };
+
+  const runBookAction = async (action, book) => {
+    setActionBusyId(book.id);
+    setActionError(null);
+    try {
+      switch (action) {
+        case BOOK_ACTIONS.DEACTIVATE: {
+          await deactivateBook(book.id);
+          setReloadCount((c) => c + 1);
+          break;
+        }
+        case BOOK_ACTIONS.RESTORE: {
+          const restoredBook = await restoreBook(book.id);
+          replaceBookInList(restoredBook);
+          break;
+        }
+        case BOOK_ACTIONS.REPAIR: {
+          const repairedBook = await repairDamagedCopy(book.id);
+          replaceBookInList(repairedBook);
+          break;
+        }
+        case BOOK_ACTIONS.WRITE_OFF: {
+          const writeOffBook = await writeOffDamagedCopy(book.id);
+          replaceBookInList(writeOffBook);
+          break;
+        }
+      }
+      setPendingAction(null);
+    } catch (error) {
+      setActionError(getErrorMessage(error));
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleBookAction = (action, book) => {
+    if (
+      action === BOOK_ACTIONS.DEACTIVATE ||
+      action === BOOK_ACTIONS.WRITE_OFF
+    ) {
+      setActionError(null);
+      setPendingAction({ action: action, book: book });
+    } else if (
+      action === BOOK_ACTIONS.REPAIR ||
+      action === BOOK_ACTIONS.RESTORE
+    ) {
+      runBookAction(action, book);
+    }
   };
 
   const loading = result.key !== requestKey;
@@ -247,7 +313,13 @@ const AdminBookPage = () => {
       );
     }
     return visibleBooks.map((book) => (
-      <BookRow key={book.id} book={book} onEdit={handleOpenEdit} />
+      <BookRow
+        key={book.id}
+        book={book}
+        busy={actionBusyId === book.id}
+        onEdit={handleOpenEdit}
+        onAction={handleBookAction}
+      />
     ));
   };
 
@@ -356,6 +428,19 @@ const AdminBookPage = () => {
               label="Include Inactive"
             />
           </div>
+          {actionError && pendingAction === null && (
+            <div
+              role="alert"
+              className={
+                "text-sm p-3 rounded-lg border text-red-700 border-red-700 bg-red-50 my-3 mx-4 flex flex-wrap justify-between"
+              }
+            >
+              {actionError}
+              <Button size="small" onClick={() => setActionError(null)}>
+                Dismiss
+              </Button>
+            </div>
+          )}
           <div className="relative overflow-x-auto">
             <table className=" w-full min-w-[860px] text-sm">
               <thead className="bg-gray-50 border-b border-gray-200">
@@ -426,6 +511,27 @@ const AdminBookPage = () => {
           genres={genres}
           onSubmit={handleSaveBook}
           onClose={() => setDialogOpen(false)}
+        />
+      )}
+      {pendingAction && (
+        <ConfirmDialog
+          open
+          title={isDeactivate ? "Deactivate book" : "Write off book"}
+          message={
+            isDeactivate
+              ? `Deactivate "${pendingBook.title}"? Members won't be able to find or borrow it.`
+              : `Write off one damaged copy of "${pendingBook.title}"? Total copies will go from ${pendingBook.totalCopies} to ${pendingBook.totalCopies - 1}. This can't be undone.`
+          }
+          confirmLabel={isDeactivate ? "Deactivate" : "Write off"}
+          busy={actionBusyId !== null}
+          error={actionError}
+          onConfirm={() =>
+            runBookAction(pendingAction.action, pendingAction.book)
+          }
+          onCancel={() => {
+            setPendingAction(null);
+            setActionError(null);
+          }}
         />
       )}
     </div>
