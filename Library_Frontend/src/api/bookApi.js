@@ -26,3 +26,23 @@ export const updateBook = async (id, bookData) => {
   const response = await api.put(`/api/books/${id}`, bookData);
   return response.data;
 };
+
+export const deactivateBook = async (id) => {
+  const response = await api.delete(`/api/books/${id}/soft-delete`);
+  return response.data;
+};
+
+export const restoreBook = async (id) => {
+  const response = await api.post(`/api/books/${id}/restore`);
+  return response.data;
+};
+
+export const repairDamagedCopy = async (id) => {
+  const response = await api.post(`/api/books/${id}/damaged-copies/repair`);
+  return response.data;
+};
+
+export const writeOffDamagedCopy = async (id) => {
+  const response = await api.post(`/api/books/${id}/damaged-copies/write-off`);
+  return response.data;
+};
