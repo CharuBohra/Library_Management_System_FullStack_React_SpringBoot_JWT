@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { validateBook } from "./bookValidation";
+import { validateBook, buildBookPayload } from "./bookValidation";
 
 // A complete, VALID form (strings, like the real inputs).
 // Each test copies it and changes ONE field.
@@ -134,5 +134,72 @@ describe("validateBook: total copies when editing", () => {
     const values = { ...validValues(), totalCopies: "1" };
 
     expect(validateBook(values, true, 2).totalCopies).toBeDefined();
+  });
+});
+
+describe("buildBookPayload", () => {
+  it("trims the required text fields", () => {
+    const values = {
+      ...validValues(),
+      title: "  The Hobbit  ",
+      author: " J.R.R. Tolkien ",
+    };
+
+    const body = buildBookPayload(values, false);
+
+    expect(body.title).toBe("The Hobbit");
+    expect(body.author).toBe("J.R.R. Tolkien");
+  });
+
+  it("turns empty optional text fields into null", () => {
+    const body = buildBookPayload(validValues(), false);
+
+    expect(body.publisher).toBeNull();
+    expect(body.language).toBeNull();
+    expect(body.description).toBeNull();
+    expect(body.coverImageUrl).toBeNull();
+    expect(body.publicationDate).toBeNull();
+  });
+
+  it("keeps filled optional text, trimmed", () => {
+    const values = { ...validValues(), publisher: "  HarperCollins " };
+
+    expect(buildBookPayload(values, false).publisher).toBe("HarperCollins");
+  });
+
+  it("converts number fields from text to real numbers", () => {
+    const values = {
+      ...validValues(),
+      totalCopies: "5",
+      pages: "310",
+      price: "12.50",
+    };
+
+    const body = buildBookPayload(values, false);
+
+    expect(body.totalCopies).toBe(5); // 5, not "5"
+    expect(body.pages).toBe(310);
+    expect(body.price).toBe(12.5);
+  });
+
+  it("turns empty pages and price into null", () => {
+    const body = buildBookPayload(validValues(), false);
+
+    expect(body.pages).toBeNull();
+    expect(body.price).toBeNull();
+  });
+
+  it("includes the trimmed ISBN when adding", () => {
+    const values = { ...validValues(), isbn: " 978-0261102217 " };
+
+    const body = buildBookPayload(values, false);
+
+    expect(body.isbn).toBe("978-0261102217");
+  });
+
+  it("leaves out the ISBN completely when editing", () => {
+    const body = buildBookPayload(validValues(), true);
+
+    expect(body).not.toHaveProperty("isbn");
   });
 });
