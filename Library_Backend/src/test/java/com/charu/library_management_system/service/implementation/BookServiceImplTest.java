@@ -16,8 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -41,7 +40,7 @@ public class BookServiceImplTest {
     }
 
     @Test
-    void repairDamagedCopy_onDamaged_movesItBackToAvailable(){
+    void repairDamagedCopy_oneDamaged_movesItBackToAvailable(){
         //Arrange the "database" finds our book, and save hands back what it's given
         when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
         when(bookRepository.save(any(Book.class))).thenAnswer(call->call.getArgument(0));
@@ -68,5 +67,49 @@ public class BookServiceImplTest {
         assertThrows(NoDamagedCopiesException.class,()->bookService.repairDamagedCopy((1L)));
 
         verify(bookRepository,never()).save(any());
+    }
+
+    @Test
+    void writeOffDamagedCopy_oneDamaged_reducesTotalNotAvailable(){
+        //Arrange
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        when(bookRepository.save(any(Book.class))).thenAnswer(call->call.getArgument(0));
+
+        //Act
+        bookService.writeOffDamagedCopy(1L);
+
+        //Assert
+        assertEquals(0,book.getDamagedCopies());
+        assertEquals(3,book.getAvailableCopies());
+        assertEquals(4,book.getTotalCopies());
+
+        //Assert: the service tried  to give the copy to someone waiting
+        verify(reservationQueueService,never()).promoteNextInQueue(anyLong());
+    }
+
+    @Test
+    void writeOffDamagedCopy_noDamagedCopies_throws(){
+        //Arrange
+        book.setDamagedCopies(0);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+
+        //Act+Assert
+        assertThrows(NoDamagedCopiesException.class,()->bookService.writeOffDamagedCopy((1L)));
+
+        verify(bookRepository,never()).save(any());
+    }
+
+    @Test
+    void restoreBook_inactiveBook_becomesActive(){
+        book.setActive(false);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        when(bookRepository.save(any(Book.class))).thenAnswer(call->call.getArgument(0));
+
+        bookService.restoreBook(1L);
+
+        //Assert
+        assertTrue(book.isActive());
+
+        verify(reservationQueueService).promoteNextInQueue(1L);
     }
 }
