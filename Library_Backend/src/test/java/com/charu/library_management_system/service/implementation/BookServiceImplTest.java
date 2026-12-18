@@ -1,5 +1,6 @@
 package com.charu.library_management_system.service.implementation;
 
+import com.charu.library_management_system.exception.BookNotFoundException;
 import com.charu.library_management_system.exception.NoDamagedCopiesException;
 import com.charu.library_management_system.mapper.BookMapper;
 import com.charu.library_management_system.models.Book;
@@ -111,5 +112,24 @@ public class BookServiceImplTest {
         assertTrue(book.isActive());
 
         verify(reservationQueueService).promoteNextInQueue(1L);
+    }
+
+    @Test
+    void deleteBook_activeBook_becomesInactive(){
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        //when(bookRepository.save(any(Book.class))).thenAnswer(call->call.getArgument(0));
+
+        bookService.deleteBook(1L);
+
+        assertFalse(book.isActive());
+    }
+
+    @Test
+    void repairDamagedCopy_unknownBook_throwsNotFound(){
+        when(bookRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(BookNotFoundException.class,()->bookService.repairDamagedCopy(99L));
+
+        verify(bookRepository,never()).save(any());
     }
 }
