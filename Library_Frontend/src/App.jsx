@@ -25,6 +25,7 @@ import {
 import AdminDashboard from "./pages/Admin/AdminDashboard";
 import ComingSoon from "./pages/ComingSoon";
 import AdminBookPage from "./pages/Admin/Books/AdminBookPage";
+import AdminLoanPage from "./pages/Admin/Loans/AdminLoanPage";
 
 function App() {
   return (
@@ -56,10 +57,7 @@ function App() {
             >
               <Route path="/admin" element={<AdminDashboard />} />
               <Route path="/admin/books" element={<AdminBookPage />} />
-              <Route
-                path="/admin/loans"
-                element={<ComingSoon title="Loans" />}
-              />
+              <Route path="/admin/loans" element={<AdminLoanPage />} />
               <Route
                 path="/admin/reservations"
                 element={<ComingSoon title="Reservations" />}
