@@ -12,10 +12,11 @@ import PageHeader from "../../components/PageHeader";
 import { Add } from "@mui/icons-material";
 import { useState } from "react";
 import { useEffect } from "react";
-import { searchLoans } from "../../../api/loanApi";
+import { checkInLoan, searchLoans } from "../../../api/loanApi";
 import { getErrorMessage } from "../../../utils/getErrorMessage";
 import LoanRow from "./LoanRow";
 import { LOAN_STATUS_CONFIG } from "./loanConfig";
+import CheckInDialog from "./CheckInDialog";
 
 const COLUMNS = [
   { label: "Book", field: null },
@@ -35,6 +36,10 @@ const AdminLoanPage = () => {
   const [sortBy, setSortBy] = useState("createdAt");
   const [sortDir, setSortDir] = useState("DESC");
   const [statusFilter, setStatusFilter] = useState("");
+
+  const [checkingInLoan, setCheckingInLoan] = useState(null);
+  const [checkInBusy, setCheckInBusy] = useState(false);
+  const [checkInError, setCheckInError] = useState(null);
 
   const requestKey = `${reloadCount} | ${statusFilter} | ${page} | ${size} | ${sortBy}| ${sortDir}`;
 
@@ -107,6 +112,29 @@ const AdminLoanPage = () => {
     setPage(0); //return to page 0 , for any change in order
   };
 
+  const handleOpen = (loan) => {
+    setCheckingInLoan(loan);
+    setCheckInError(null);
+  };
+
+  const handleClose = () => {
+    setCheckingInLoan(null);
+  };
+
+  const handleSave = async (body) => {
+    setCheckInBusy(true);
+    setCheckInError(null);
+    try {
+      await checkInLoan(body);
+      setCheckingInLoan(null);
+      setReloadCount((c) => c + 1);
+    } catch (error) {
+      setCheckInError(getErrorMessage(error));
+    } finally {
+      setCheckInBusy(false);
+    }
+  };
+
   const loading = result.key !== requestKey;
   const visibleLoans = result.loans;
 
@@ -164,6 +192,7 @@ const AdminLoanPage = () => {
       <LoanRow
         key={loan.id}
         loan={loan}
+        onCheckIn={handleOpen}
         // busy={actionBusyId === book.id}
         // onEdit={handleOpenEdit}
         // onAction={handleBookAction}
@@ -292,6 +321,16 @@ const AdminLoanPage = () => {
           )}
         </div>
       </PageContainer>
+      {checkingInLoan && (
+        <CheckInDialog
+          open
+          loan={checkingInLoan}
+          busy={checkInBusy}
+          error={checkInError}
+          onClose={handleClose}
+          onSubmit={handleSave}
+        />
+      )}
     </div>
   );
 };

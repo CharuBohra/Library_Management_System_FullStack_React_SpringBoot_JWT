@@ -5,3 +5,18 @@ export const LOAN_STATUS_CONFIG = {
   LOST: { label: "Lost", color: "bg-gray-50 text-gray-700" },
   DAMAGED: { label: "Damaged", color: "bg-amber-50 text-amber-700" },
 };
+
+export const BOOK_LOAN_CONDITION = {
+  GOOD: {
+    label: "Good",
+    help: "Back on the shelf. The next reservation will be served.",
+  },
+  DAMAGED: {
+    label: "Damaged",
+    help: "Kept aside for repair. A damage fine will be added.",
+  },
+  LOST: {
+    label: "Lost",
+    help: "Removed from stock permanently. A lost-book fine will be added.",
+  },
+};
