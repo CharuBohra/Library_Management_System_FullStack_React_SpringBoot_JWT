@@ -3,7 +3,7 @@ import { formatDate } from "../../../utils/formatDate";
 import { formatMoney } from "../../../utils/formatMoney";
 import { LOAN_STATUS_CONFIG } from "./loanConfig";
 
-const LoanRow = ({ loan }) => {
+const LoanRow = ({ loan, onCheckIn }) => {
   let dueNote = null;
   if (loan.isOverdue) dueNote = `${loan.overdueDays} days late`;
   else if (!loan.returnDate && loan.status === "CHECKED_OUT")
@@ -13,6 +13,8 @@ const LoanRow = ({ loan }) => {
     label: loan.status,
     color: "bg-gray-50 text-gray-700",
   };
+
+  const isActive = loan.status === "CHECKED_OUT" || loan.status === "OVERDUE";
 
   return (
     <tr className="border-b border-gray-200 last:border-0 hover:bg-gray-50">
@@ -55,30 +57,26 @@ const LoanRow = ({ loan }) => {
         {Number(loan.fineAmount) > 0 ? formatMoney(loan.fineAmount) : "—"}
       </td>
       <td className="px-4 py-3 text-right">
-        <Button
-          variant="outlined"
-          size="small"
-          disabled
-          //   disabled={busy}
-          //   onClick={() => onEdit(book)}
-          sx={{
-            whiteSpace: "nowrap",
-            color: "#4F46E5",
-            bgcolor: "white",
-            textTransform: "none",
-            fontWeight: 600,
-            borderRadius: 2,
-            "&:hover": {
-              bgcolor: "whitesmoke",
-            },
-            "&.Mui-disabled": {
-              bgcolor: "#C7D2FE", // light indigo
-              color: "white",
-            },
-          }}
-        >
-          Check In
-        </Button>
+        {isActive && (
+          <Button
+            variant="outlined"
+            size="small"
+            onClick={() => onCheckIn(loan)}
+            sx={{
+              whiteSpace: "nowrap",
+              color: "#4F46E5",
+              bgcolor: "white",
+              textTransform: "none",
+              fontWeight: 600,
+              borderRadius: 2,
+              "&:hover": {
+                bgcolor: "whitesmoke",
+              },
+            }}
+          >
+            Check In
+          </Button>
+        )}
       </td>
     </tr>
   );
