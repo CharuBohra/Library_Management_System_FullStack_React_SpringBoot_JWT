@@ -25,3 +25,8 @@ export const renewLoan = async (bookLoanId, extensionDays) => {
   });
   return response.data;
 };
+
+export const searchLoans = async (searchChoice) => {
+  const response = await api.post("/api/book-loans/search", searchChoice);
+  return response.data;
+};
