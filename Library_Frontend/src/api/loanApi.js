@@ -30,3 +30,12 @@ export const searchLoans = async (searchChoice) => {
   const response = await api.post("/api/book-loans/search", searchChoice);
   return response.data;
 };
+
+export const checkInLoan = async (bookLoanId, condition, notes) => {
+  const response = await api.post("/api/book-loans/checkin", {
+    bookLoanId,
+    condition,
+    notes,
+  });
+  return response.data;
+};
