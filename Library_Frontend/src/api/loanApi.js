@@ -43,3 +43,8 @@ export const checkoutForMember = async (userId, body) => {
   );
   return response.data;
 };
+
+export const updateOverdueLoans = async () => {
+  const response = await api.post("/api/book-loans/update-overdue");
+  return response.data;
+};

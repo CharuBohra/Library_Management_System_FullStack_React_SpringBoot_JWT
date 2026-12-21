@@ -9,19 +9,21 @@ import {
 } from "@mui/material";
 import PageContainer from "../../components/PageContainer";
 import PageHeader from "../../components/PageHeader";
-import { Add } from "@mui/icons-material";
+import { Add, Schedule } from "@mui/icons-material";
 import { useState } from "react";
 import { useEffect } from "react";
 import {
   checkInLoan,
   checkoutForMember,
   searchLoans,
+  updateOverdueLoans,
 } from "../../../api/loanApi";
 import { getErrorMessage } from "../../../utils/getErrorMessage";
 import LoanRow from "./LoanRow";
 import { LOAN_STATUS_CONFIG } from "./loanConfig";
 import CheckInDialog from "./CheckInDialog";
 import CheckoutDialog from "./CheckoutDialog";
+import ConfirmDialog from "../../components/ConfirmDialog";
 
 const COLUMNS = [
   { label: "Book", field: null },
@@ -49,6 +51,11 @@ const AdminLoanPage = () => {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [checkoutError, setCheckoutError] = useState(null);
+
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [overdueBusy, setOverdueBusy] = useState(false);
+  const [overdueError, setOverdueError] = useState(null);
+  const [overdueResult, setOverdueResult] = useState(null);
 
   const requestKey = `${reloadCount} | ${statusFilter} | ${page} | ${size} | ${sortBy}| ${sortDir}`;
 
@@ -167,6 +174,27 @@ const AdminLoanPage = () => {
     }
   };
 
+  const handleRunOverdue = async () => {
+    setOverdueBusy(true);
+    setOverdueError(null);
+    try {
+      const data = await updateOverdueLoans();
+      setConfirmOpen(false);
+      if (data === 0) {
+        setOverdueResult("No loans were newly overdue.");
+      } else if (data === 1) {
+        setOverdueResult("1 loan marked as overdue.");
+      } else {
+        setOverdueResult(`${data} loans marked as overdue.`);
+      }
+      setReloadCount((c) => c + 1);
+    } catch (error) {
+      setOverdueError(getErrorMessage(error));
+    } finally {
+      setOverdueBusy(false);
+    }
+  };
+
   const loading = result.key !== requestKey;
   const visibleLoans = result.loans;
 
@@ -238,25 +266,53 @@ const AdminLoanPage = () => {
           title="Loans"
           subtitle="Track every loan, due date and return"
           action={
-            <Button
-              variant="contained"
-              onClick={handleCheckoutOpen}
-              startIcon={<Add sx={{ fontSize: 18 }} />}
-              sx={{
-                bgcolor: "#4F46E5",
-                textTransform: "none",
-                fontWeight: 600,
-                "&:hover": {
-                  bgcolor: "#4338CA",
-                },
-                "&.Mui-disabled": {
-                  bgcolor: "#C7D2FE", // light indigo
-                  color: "white",
-                },
-              }}
-            >
-              Checkout Book
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="contained"
+                onClick={handleCheckoutOpen}
+                disabled={overdueBusy}
+                startIcon={<Add sx={{ fontSize: 18 }} />}
+                sx={{
+                  bgcolor: "#4F46E5",
+                  textTransform: "none",
+                  fontWeight: 600,
+                  "&:hover": {
+                    bgcolor: "#4338CA",
+                  },
+                  "&.Mui-disabled": {
+                    bgcolor: "#C7D2FE", // light indigo
+                    color: "white",
+                  },
+                }}
+              >
+                Checkout Book
+              </Button>
+              <Button
+                variant="outlined"
+                disabled={overdueBusy}
+                onClick={() => {
+                  setConfirmOpen(true);
+                  setOverdueResult(null);
+                }}
+                startIcon={<Schedule sx={{ fontSize: 18 }} />}
+                sx={{
+                  bgcolor: "white",
+                  color: "#4F46E5",
+                  borderColor: "#4F46E5",
+                  textTransform: "none",
+                  fontWeight: 600,
+                  "&:hover": {
+                    bgcolor: "#EEF2FF",
+                  },
+                  "&.Mui-disabled": {
+                    bgcolor: "#C7D2FE", // light indigo
+                    color: "white",
+                  },
+                }}
+              >
+                Update Overdue
+              </Button>
+            </div>
           }
         />
         <div className="bg-white rounded-xl shadow-sm border border-gray-300 overflow-hidden">
@@ -293,6 +349,17 @@ const AdminLoanPage = () => {
               </FormControl>
             </div>
           </div>
+          {overdueResult && (
+            <div
+              role="status"
+              className="flex items-center justify-between text-sm font-semibold rounded-lg border border-green-700 bg-green-100 px-3.5 py-2.5 mx-4 mb-4 text-green-700"
+            >
+              {overdueResult}
+              <Button size="small" onClick={() => setOverdueResult(null)}>
+                Dismiss
+              </Button>
+            </div>
+          )}
           <div className="relative overflow-x-auto">
             <table className=" w-full min-w-[960px] text-sm">
               <thead className="bg-gray-50 border-b border-gray-200">
@@ -369,6 +436,21 @@ const AdminLoanPage = () => {
           error={checkoutError}
           onClose={handleCheckoutClose}
           onSubmit={handleCheckoutSave}
+        />
+      )}
+      {confirmOpen && (
+        <ConfirmDialog
+          open={confirmOpen}
+          title="Update overdue loans?"
+          message="Mark every checked-out loan that's past its due date as overdue. This normally runs automatically every night."
+          confirmLabel="Update overdue"
+          busy={overdueBusy}
+          error={overdueError}
+          onConfirm={handleRunOverdue}
+          onCancel={() => {
+            setOverdueError(null);
+            setConfirmOpen(false);
+          }}
         />
       )}
     </div>
