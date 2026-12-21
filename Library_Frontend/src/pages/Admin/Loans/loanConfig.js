@@ -20,3 +20,11 @@ export const BOOK_LOAN_CONDITION = {
     help: "Removed from stock permanently. A lost-book fine will be added.",
   },
 };
+
+export const LOAN_LENGTHS = [
+  { label: "Plan default", value: "" },
+  { label: "7 days", value: 7 },
+  { label: "14 days", value: 14 },
+  { label: "21 days", value: 21 },
+  { label: "30 days", value: 30 },
+];
