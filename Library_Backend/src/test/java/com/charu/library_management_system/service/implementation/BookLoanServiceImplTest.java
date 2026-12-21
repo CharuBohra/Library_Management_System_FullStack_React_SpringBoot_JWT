@@ -1,6 +1,7 @@
 package com.charu.library_management_system.service.implementation;
 
 import com.charu.library_management_system.dto.UserDTO;
+import com.charu.library_management_system.dto.requestDTO.BookLoanSearchRequestDTO;
 import com.charu.library_management_system.dto.requestDTO.CheckInRequestDTO;
 import com.charu.library_management_system.enums.BookLoanStatus;
 import com.charu.library_management_system.enums.BookReturnCondition;
@@ -25,11 +26,15 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -240,5 +245,85 @@ public class BookLoanServiceImplTest {
         // Assert: the loan is untouched
         assertEquals(BookLoanStatus.CHECKED_OUT, loan.getStatus());
         verify(bookLoanRepository, never()).save(any());
+    }
+
+    // ───────────────────────── Overdue calculation (pure: no mocks) ─────────────────────────
+
+    @Test
+    void calculateOverdueDays_beforeDue_returnsZero() {
+        LocalDateTime due = LocalDateTime.of(2026, 12, 10, 10, 0);
+        LocalDateTime today = LocalDateTime.of(2026, 12, 9, 10, 0);   // one day BEFORE
+
+        assertEquals(0, bookLoanService.calculateOverdueDays(due, today));
+    }
+
+    @Test
+    void calculateOverdueDays_exactlyDue_returnsZero() {
+        LocalDateTime due = LocalDateTime.of(2026, 12, 10, 10, 0);
+
+        // boundary: returned at the exact due moment is NOT late
+        assertEquals(0, bookLoanService.calculateOverdueDays(due, due));
+    }
+
+    @Test
+    void calculateOverdueDays_threeDaysLate_returnsThree() {
+        LocalDateTime due = LocalDateTime.of(2026, 12, 1, 10, 0);
+        LocalDateTime today = LocalDateTime.of(2026, 12, 4, 10, 0);   // same time, 3 days later
+
+        assertEquals(3, bookLoanService.calculateOverdueDays(due, today));
+    }
+
+    // ───────────────────────── The overdue job ─────────────────────────
+
+    @Test
+    void updateOverdueBookLoan_marksOnlyCheckedOutLoans() {
+        // Arrange: loan A is checked out and 2 days past due
+        loan.setDueDate(LocalDateTime.now().minusDays(2));
+
+        // loan B was already marked overdue by an earlier run
+        BookLoan alreadyOverdue = BookLoan.builder()
+                .id(200L)
+                .user(member)
+                .book(book)
+                .status(BookLoanStatus.OVERDUE)
+                .dueDate(LocalDateTime.now().minusDays(10))
+                .isOverdue(true)
+                .overdueDays(10)
+                .build();
+
+        // the "database" returns both as past due
+        when(bookLoanRepository.findOverdueBookLoans(any(LocalDateTime.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(loan, alreadyOverdue)));
+
+        // Act
+        int updated = bookLoanService.updateOverdueBookLoan();
+
+        // Assert: only ONE loan was newly marked
+        assertEquals(1, updated);
+
+        // Assert: loan A is now overdue, with its days counted
+        assertEquals(BookLoanStatus.OVERDUE, loan.getStatus());
+        assertTrue(loan.getIsOverdue());
+        assertEquals(2, loan.getOverdueDays());
+
+        // Assert: loan B was left alone (not saved again)
+        verify(bookLoanRepository, times(1)).save(any(BookLoan.class));
+        verify(bookLoanRepository).save(loan);
+    }
+
+    // ───────────────────────── Loan search ─────────────────────────
+
+    @Test
+    void getBookLoans_invalidSortField_throwsBadRequest() {
+        // Arrange: a sort field that isn't on the whitelist
+        BookLoanSearchRequestDTO search = BookLoanSearchRequestDTO.builder()
+                .sortBy("password")
+                .build();   // page, size, sortDir keep their @Builder.Default values
+
+        // Act + Assert: rejected before the database is touched
+        assertThrows(ResponseStatusException.class,
+                () -> bookLoanService.getBookLoans(search));
+
+        verify(bookLoanRepository, never()).findAll(any(Pageable.class));
     }
 }
