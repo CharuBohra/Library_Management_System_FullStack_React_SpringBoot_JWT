@@ -1,8 +1,12 @@
 package com.charu.library_management_system.service.implementation;
 
 import com.charu.library_management_system.dto.UserDTO;
+import com.charu.library_management_system.dto.requestDTO.CheckInRequestDTO;
 import com.charu.library_management_system.enums.BookLoanStatus;
+import com.charu.library_management_system.enums.BookReturnCondition;
+import com.charu.library_management_system.enums.FineType;
 import com.charu.library_management_system.enums.UserRole;
+import com.charu.library_management_system.exception.BookAlreadyReturnedException;
 import com.charu.library_management_system.mapper.BookLoanMapper;
 import com.charu.library_management_system.models.Book;
 import com.charu.library_management_system.models.BookLoan;
@@ -16,14 +20,21 @@ import com.charu.library_management_system.service.ReservationQueueService;
 import com.charu.library_management_system.service.SubscriptionService;
 import com.charu.library_management_system.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class BookLoanServiceImplTest {
@@ -93,5 +104,141 @@ public class BookLoanServiceImplTest {
                .role(UserRole.ADMIN)
                .build();
    }
+    // ───────────────────────── Helpers ─────────────────────────
 
+    // A check-in request for loan 100 with the given condition
+    private CheckInRequestDTO checkIn(BookReturnCondition condition) {
+        return CheckInRequestDTO.builder()
+                .bookLoanId(100L)
+                .condition(condition)
+                .build();
+    }
+
+    // The three stubs every SUCCESSFUL check-in needs
+    private void stubSuccessfulCheckIn() {
+        when(bookLoanRepository.findById(100L)).thenReturn(Optional.of(loan));
+        when(userService.getCurrentUser()).thenReturn(admin);
+        when(bookLoanRepository.save(any(BookLoan.class))).thenAnswer(call -> call.getArgument(0));
+    }
+
+//    ---------------------------------------------Test------------------------------------
+
+    @Test
+    void checkinBook_goodCondition_returnsCopyAndServesQueue(){
+       //Arrange
+        stubSuccessfulCheckIn();
+
+        //Act
+        bookLoanService.checkinBook(checkIn(BookReturnCondition.GOOD));
+
+        //Assert
+        assertEquals(BookLoanStatus.RETURNED,loan.getStatus());
+        assertNotNull(loan.getReturnDate());
+
+        //Assert values
+        assertEquals(3,book.getAvailableCopies());
+        assertEquals(5,book.getTotalCopies());
+        assertEquals(0,book.getDamagedCopies());
+
+        //Verify serveQueue is called
+        verify(reservationQueueService).promoteNextInQueue(1L);
+
+        //Verify no fine was created
+        verify(fineService,never()).createSystemFine(any(),any(),any(),any());
+    }
+
+    @Test
+    void checkinBook_damaged_keepsBookAsideAndAddsDamageFine(){
+       //Arrange
+        stubSuccessfulCheckIn();
+
+        //Act
+        bookLoanService.checkinBook(checkIn(BookReturnCondition.DAMAGED));
+
+        //Assert
+        assertEquals(BookLoanStatus.DAMAGED,loan.getStatus());
+
+        //Assert: Damaged copy count
+        assertEquals(1,book.getDamagedCopies());
+        assertEquals(2,book.getAvailableCopies());
+
+        //Verify queue service was not called
+        verify(reservationQueueService,never()).promoteNextInQueue(anyLong());
+
+        //Verify a damage fine was create which is 400/2  = 200 (50%)
+        verify(fineService).createSystemFine(eq(loan),eq(FineType.DAMAGE),eq(new BigDecimal("200.00")),anyString());
+    }
+
+    @Test
+    void checkinBook_lost_reducesTotalAndAddsLossFine(){
+       //Arrange
+        stubSuccessfulCheckIn();
+
+        //Act
+        bookLoanService.checkinBook(checkIn(BookReturnCondition.LOST));
+
+        //Assert
+        assertEquals(BookLoanStatus.LOST,loan.getStatus());
+
+        //Assert :  Total reduces , available stays as it is
+        assertEquals(4,book.getTotalCopies());
+        assertEquals(2,book.getAvailableCopies());
+
+        //Verify it does not call serve queue
+        verify(reservationQueueService,never()).promoteNextInQueue(anyLong());
+
+        //Verify it creates a fine for loss , 100% fine
+        verify(fineService).createSystemFine(eq(loan),eq(FineType.LOSS),eq(new BigDecimal("400")),anyString());
+    }
+    @Test
+    void checkinBook_lateReturn_addOverdueFine(){
+       //Arrange
+        loan.setDueDate(LocalDateTime.now().minusDays(3));
+        stubSuccessfulCheckIn();
+
+        //Act
+        bookLoanService.checkinBook(checkIn(BookReturnCondition.GOOD));
+
+        //Assert
+        assertEquals(BookLoanStatus.RETURNED,loan.getStatus());
+
+        assertTrue(loan.getIsOverdue());
+        assertEquals(3,loan.getOverdueDays());
+
+        //cretae fine , no of overdue days * 10 per day
+        verify(fineService).createSystemFine(eq(loan),eq(FineType.OVERDUE),eq(new BigDecimal("30")),anyString());
+    }
+    @Test
+    void checkinBook_alreadyReturned_throwsAndSavesNothing(){
+        // Arrange: this loan is already closed
+        loan.setStatus(BookLoanStatus.RETURNED);
+        when(bookLoanRepository.findById(100L)).thenReturn(Optional.of(loan));
+        when(userService.getCurrentUser()).thenReturn(admin);
+
+        //AssertThrow+Act
+        assertThrows(BookAlreadyReturnedException.class,()-> bookLoanService.checkinBook(checkIn(BookReturnCondition.GOOD)));
+
+        // Assert: nothing changed in the database
+        verify(bookLoanRepository, never()).save(any());
+        verify(bookRepository, never()).save(any());
+    }
+
+    @Test
+    void checkinBook_otherMemberNotAdmin_throwsAccessDenied() {
+        // Arrange: someone who is NOT the borrower (7) and NOT an admin
+        UserDTO stranger = UserDTO.builder()
+                .id(99L)
+                .role(UserRole.CUSTOMER)
+                .build();
+        when(bookLoanRepository.findById(100L)).thenReturn(Optional.of(loan));
+        when(userService.getCurrentUser()).thenReturn(stranger);
+
+        // Act + Assert
+        assertThrows(AccessDeniedException.class,
+                () -> bookLoanService.checkinBook(checkIn(BookReturnCondition.GOOD)));
+
+        // Assert: the loan is untouched
+        assertEquals(BookLoanStatus.CHECKED_OUT, loan.getStatus());
+        verify(bookLoanRepository, never()).save(any());
+    }
 }
