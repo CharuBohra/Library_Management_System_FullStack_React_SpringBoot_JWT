@@ -12,11 +12,16 @@ import PageHeader from "../../components/PageHeader";
 import { Add } from "@mui/icons-material";
 import { useState } from "react";
 import { useEffect } from "react";
-import { checkInLoan, searchLoans } from "../../../api/loanApi";
+import {
+  checkInLoan,
+  checkoutForMember,
+  searchLoans,
+} from "../../../api/loanApi";
 import { getErrorMessage } from "../../../utils/getErrorMessage";
 import LoanRow from "./LoanRow";
 import { LOAN_STATUS_CONFIG } from "./loanConfig";
 import CheckInDialog from "./CheckInDialog";
+import CheckoutDialog from "./CheckoutDialog";
 
 const COLUMNS = [
   { label: "Book", field: null },
@@ -40,6 +45,10 @@ const AdminLoanPage = () => {
   const [checkingInLoan, setCheckingInLoan] = useState(null);
   const [checkInBusy, setCheckInBusy] = useState(false);
   const [checkInError, setCheckInError] = useState(null);
+
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [checkoutError, setCheckoutError] = useState(null);
 
   const requestKey = `${reloadCount} | ${statusFilter} | ${page} | ${size} | ${sortBy}| ${sortDir}`;
 
@@ -112,16 +121,16 @@ const AdminLoanPage = () => {
     setPage(0); //return to page 0 , for any change in order
   };
 
-  const handleOpen = (loan) => {
+  const handleCheckInOpen = (loan) => {
     setCheckingInLoan(loan);
     setCheckInError(null);
   };
 
-  const handleClose = () => {
+  const handleCheckInClose = () => {
     setCheckingInLoan(null);
   };
 
-  const handleSave = async (body) => {
+  const handleCheckInSave = async (body) => {
     setCheckInBusy(true);
     setCheckInError(null);
     try {
@@ -132,6 +141,29 @@ const AdminLoanPage = () => {
       setCheckInError(getErrorMessage(error));
     } finally {
       setCheckInBusy(false);
+    }
+  };
+
+  const handleCheckoutOpen = () => {
+    setCheckoutOpen(true);
+    setCheckoutError(null);
+  };
+
+  const handleCheckoutClose = () => {
+    setCheckoutOpen(false);
+  };
+
+  const handleCheckoutSave = async (userId, body) => {
+    setCheckoutBusy(true);
+    setCheckoutError(null);
+    try {
+      await checkoutForMember(userId, body);
+      setCheckoutOpen(false);
+      setReloadCount((c) => c + 1);
+    } catch (error) {
+      setCheckoutError(getErrorMessage(error));
+    } finally {
+      setCheckoutBusy(false);
     }
   };
 
@@ -192,7 +224,7 @@ const AdminLoanPage = () => {
       <LoanRow
         key={loan.id}
         loan={loan}
-        onCheckIn={handleOpen}
+        onCheckIn={handleCheckInOpen}
         // busy={actionBusyId === book.id}
         // onEdit={handleOpenEdit}
         // onAction={handleBookAction}
@@ -208,8 +240,7 @@ const AdminLoanPage = () => {
           action={
             <Button
               variant="contained"
-              disabled
-              //   onClick={handleCheckout}
+              onClick={handleCheckoutOpen}
               startIcon={<Add sx={{ fontSize: 18 }} />}
               sx={{
                 bgcolor: "#4F46E5",
@@ -327,8 +358,17 @@ const AdminLoanPage = () => {
           loan={checkingInLoan}
           busy={checkInBusy}
           error={checkInError}
-          onClose={handleClose}
-          onSubmit={handleSave}
+          onClose={handleCheckInClose}
+          onSubmit={handleCheckInSave}
+        />
+      )}
+      {checkoutOpen && (
+        <CheckoutDialog
+          open
+          busy={checkoutBusy}
+          error={checkoutError}
+          onClose={handleCheckoutClose}
+          onSubmit={handleCheckoutSave}
         />
       )}
     </div>
