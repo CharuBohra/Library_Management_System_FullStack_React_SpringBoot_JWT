@@ -35,3 +35,11 @@ export const checkInLoan = async (checkInBody) => {
   const response = await api.post("/api/book-loans/checkin", checkInBody);
   return response.data;
 };
+
+export const checkoutForMember = async (userId, body) => {
+  const response = await api.post(
+    `/api/book-loans/checkout/user/${userId}`,
+    body,
+  );
+  return response.data;
+};
