@@ -19,3 +19,8 @@ export const getAllReservations = async (params) => {
   const response = await api.get("/api/reservations", { params });
   return response.data;
 };
+
+export const fulfillReservation = async (id) => {
+  const response = await api.put(`/api/reservations/${id}/fulfill`);
+  return response.data;
+};
