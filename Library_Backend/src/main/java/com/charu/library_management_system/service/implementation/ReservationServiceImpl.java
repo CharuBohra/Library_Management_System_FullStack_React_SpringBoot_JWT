@@ -173,23 +173,20 @@ public class ReservationServiceImpl implements ReservationService {
 
 
         // 1. Only an open reservation can be fulfilled
-        if(reservation.getStatus() != ReservationStatus.PENDING)
+        if(reservation.getStatus() != ReservationStatus.AVAILABLE)
         {
             throw new ReservationCannotBeFulfilledException(
-                    "Reservation " + reservationId + " is " + reservation.getStatus() + " and cannot be fulfilled");
+                    "Reservation " + reservationId + " is " + reservation.getStatus() + ". It can only be fulfilled once a copy is being held for the member.");
         }
 
-        // 2. First come, first served
-        if(reservation.getQueuePosition() == null || reservation.getQueuePosition() != 1)
-        {
+        // 2. The hold must still be valid (the hourly job may not have released it yet)
+        if(reservation.hasExpired()){
             throw new ReservationCannotBeFulfilledException(
-                    "Reservation " + reservationId + " is not first in the queue for "+reservation.getUser().getFullName());
+                    "The hold for reservation " + reservationId + " expired at " + reservation.getAvailableUntil() + ".");
         }
 
-        if(reservation.getBook().getAvailableCopies()<=0)
-        {
-            throw new BookNotAvailableException("Book is not available for Reservation");
-        }
+        // 3.Lend the held copy. Checkout recognises the hold, runs the member checks,
+        //     creates the loan and marks this reservation FULFILLED.
 
         CheckoutBookRequestDTO requestDTO = CheckoutBookRequestDTO.builder()
                 .bookId(reservation.getBook().getId())
@@ -197,18 +194,7 @@ public class ReservationServiceImpl implements ReservationService {
                 .build();
 
         bookLoanService.checkoutBookForUser(reservation.getUser().getId(),requestDTO);
-
-        // 5. Mark fulfilled and move everyone else up one place
-        Integer fulfilledPosition = reservation.getQueuePosition();
-        reservation.setStatus(ReservationStatus.FULFILLED);
-        reservation.setFulfilledAt(LocalDateTime.now());
-        reservation.setQueuePosition(null);
-
-        Reservation saveReservation = reservationRepository.save(reservation);
-
-        reservationRepository.updateQueuePosition(reservation.getBook().getId(), fulfilledPosition);
-
-        return reservationMapper.toDTO(saveReservation);
+        return reservationMapper.toDTO(reservation);
     }
 
 
