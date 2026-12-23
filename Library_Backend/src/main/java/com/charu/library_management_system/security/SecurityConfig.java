@@ -117,6 +117,7 @@ public class SecurityConfig {
                         // Users, payments, subscriptions (admin lists)
                         .requestMatchers(HttpMethod.GET,
                                 "/api/user/list",
+                                "/api/user/search",
                                 "/api/payments",
                                 "/api/subscriptions").hasRole("ADMIN")
                         .anyRequest().authenticated()
