@@ -3,6 +3,7 @@ package com.charu.library_management_system.service.implementation;
 import com.charu.library_management_system.dto.SubscriptionDTO;
 import com.charu.library_management_system.dto.UserDTO;
 import com.charu.library_management_system.dto.requestDTO.PaymentInitiateRequest;
+import com.charu.library_management_system.dto.requestDTO.SubscriptionSearchRequestDTO;
 import com.charu.library_management_system.dto.responseDTO.PageResponseDTO;
 import com.charu.library_management_system.dto.responseDTO.PaymentInitiateResponse;
 import com.charu.library_management_system.enums.PaymentGateway;
@@ -21,14 +22,20 @@ import com.charu.library_management_system.service.UserService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -40,6 +47,9 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     private final SubscriptionPlanRepository subscriptionPlanRepository;
     private final UserRepository userRepository;
     private final PaymentService paymentService;
+
+    private static final Set<String> ALLOWED_SORT_FIELDS =
+            Set.of("startDate","endDate","createdAt","planName","price");
 
     @Override
     @Transactional
@@ -138,8 +148,16 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     }
 
     @Override
-    public PageResponseDTO<SubscriptionDTO> getAllSubscriptions(Pageable pageable) {
-        Page<Subscription> subscriptionsPage = subscriptionRepository.findAll(pageable);
+    @PreAuthorize("hasRole('ADMIN')")
+    public PageResponseDTO<SubscriptionDTO> getAllSubscriptions(SubscriptionSearchRequestDTO subscriptionSearchRequestDTO) {
+
+        Pageable pageable = createPageable(
+                subscriptionSearchRequestDTO.getPage(),
+                subscriptionSearchRequestDTO.getSize(),
+                subscriptionSearchRequestDTO.getSortBy(),
+                subscriptionSearchRequestDTO.getSortDirection()
+        );
+        Page<Subscription> subscriptionsPage = subscriptionRepository.searchSubscriptions(subscriptionSearchRequestDTO.getActiveOnly(),subscriptionSearchRequestDTO.getUserId(),pageable);
 
         List<SubscriptionDTO> subscriptions = subscriptionsPage.getContent()
                 .stream()
@@ -170,5 +188,28 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             subscription.setActive(false);
             subscriptionRepository.save(subscription);
         }
+    }
+
+    private Pageable createPageable(int page , int size, String sortBy , String sortDirection){
+        page = Math.max(page,0);
+        size = Math.min(size,50);
+        size = Math.max(size,1);
+
+        // Missing sort → newest first (never crash on null)
+        if (sortBy == null || sortBy.isBlank()) {
+            sortBy = "createdAt";
+        }
+        if (sortDirection == null || sortDirection.isBlank()) {
+            sortDirection = "DESC";
+        }
+
+        if(!ALLOWED_SORT_FIELDS.contains(sortBy)){
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid sort field: "+sortBy);
+        }
+
+        Sort sort = sortDirection.equalsIgnoreCase("ASC")
+                ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+
+        return PageRequest.of(page,size,sort);
     }
 }
