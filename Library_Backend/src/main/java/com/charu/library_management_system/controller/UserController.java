@@ -1,12 +1,14 @@
 package com.charu.library_management_system.controller;
 
 import com.charu.library_management_system.dto.UserDTO;
+import com.charu.library_management_system.dto.requestDTO.UserSearchRequestDTO;
+import com.charu.library_management_system.dto.responseDTO.PageResponseDTO;
+import com.charu.library_management_system.enums.UserRole;
 import com.charu.library_management_system.service.UserService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -27,5 +29,11 @@ public class UserController {
     public ResponseEntity<List<UserDTO>> getAllUsers(){
         List<UserDTO> list = userService.getAllUsers();
         return ResponseEntity.ok(list);
+    }
+
+    @GetMapping("/search")
+    public ResponseEntity<PageResponseDTO<UserDTO>> searchUsers(@Valid @ModelAttribute UserSearchRequestDTO userSearchRequestDTO){
+        PageResponseDTO<UserDTO> usersList = userService.searchUsers(userSearchRequestDTO);
+        return ResponseEntity.ok(usersList);
     }
 }
