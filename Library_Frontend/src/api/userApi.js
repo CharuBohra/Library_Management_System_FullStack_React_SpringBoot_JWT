@@ -9,3 +9,8 @@ export const getAllUsers = async () => {
   const response = await api.get("/api/user/list");
   return response.data;
 };
+
+export const searchUsers = async (params) => {
+  const response = await api.get("/api/user/search", { params });
+  return response.data;
+};
