@@ -87,6 +87,14 @@ public class UserServiceImpl implements UserService {
         size = Math.min(size,50);
         size = Math.max(size,1);
 
+        // Missing sort → newest first (never crash on null)
+        if (sortBy == null || sortBy.isBlank()) {
+            sortBy = "createdAt";
+        }
+        if (sortDirection == null || sortDirection.isBlank()) {
+            sortDirection = "DESC";
+        }
+
         if(!ALLOWED_SORT_FIELDS.contains(sortBy)){
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid sort field: "+sortBy);
         }
