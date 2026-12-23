@@ -1,7 +1,8 @@
 package com.charu.library_management_system.repository;
 
-import com.charu.library_management_system.dto.SubscriptionDTO;
 import com.charu.library_management_system.models.Subscription;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -27,4 +28,14 @@ public interface SubscriptionRepository extends JpaRepository<Subscription,Long>
     @Query("Select s from Subscription s where s.active = true AND "+
     "s.endDate < :today")
     List<Subscription> findExpiredActiveSubscription(@Param("today") LocalDate today);
+
+    @Query("select s from Subscription s "+
+            "where "+
+            "(:activeOnly is null or :activeOnly = false or s.active = true ) AND " +
+            "(:userId is null or s.user.id = :userId)")
+    Page<Subscription> searchSubscriptions(
+            @Param("activeOnly") Boolean activeOnly,
+            @Param("userId") Long userId,
+            Pageable pageable
+    );
 }

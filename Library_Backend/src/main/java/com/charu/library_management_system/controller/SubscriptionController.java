@@ -1,15 +1,13 @@
 package com.charu.library_management_system.controller;
 
 import com.charu.library_management_system.dto.SubscriptionDTO;
+import com.charu.library_management_system.dto.requestDTO.SubscriptionSearchRequestDTO;
 import com.charu.library_management_system.dto.responseDTO.ApiResponse;
 import com.charu.library_management_system.dto.responseDTO.PageResponseDTO;
 import com.charu.library_management_system.dto.responseDTO.PaymentInitiateResponse;
 import com.charu.library_management_system.service.SubscriptionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -30,21 +28,8 @@ public class SubscriptionController {
 
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<PageResponseDTO<SubscriptionDTO>> getAllSubscriptions(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size,
-            @RequestParam(defaultValue = "createdAt") String sortBy,
-            @RequestParam(defaultValue = "DESC") String sortDirection
-    ){
-        size = Math.min(size,5);
-        size = Math.max(size,1);
-
-        Sort sort = sortDirection.equalsIgnoreCase("ASC")
-                ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
-
-        Pageable pageable = PageRequest.of(page,size,sort);
-
-        PageResponseDTO<SubscriptionDTO> subscriptions = subscriptionService.getAllSubscriptions(pageable);
+    public ResponseEntity<PageResponseDTO<SubscriptionDTO>> getAllSubscriptions(@Valid @ModelAttribute SubscriptionSearchRequestDTO subscriptionSearchRequestDTO){
+        PageResponseDTO<SubscriptionDTO> subscriptions = subscriptionService.getAllSubscriptions(subscriptionSearchRequestDTO);
         return ResponseEntity.ok(subscriptions);
     }
 
