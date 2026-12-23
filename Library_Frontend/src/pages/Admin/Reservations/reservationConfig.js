@@ -1,9 +1,9 @@
 export const RESERVATION_STATUS_CONFIG = {
-  FULFILLED: { label: "Collected", color: "bg-blue-50 text-blue-700" },
-  EXPIRED: { label: "Hold expired", color: "bg-red-50 text-red-700" },
-  AVAILABLE: { label: "Ready for pickup", color: "bg-green-50 text-green-700" },
-  CANCELLED: { label: "Cancelled", color: "bg-gray-50 text-gray-700" },
   PENDING: { label: "Waiting", color: "bg-amber-50 text-amber-700" },
+  AVAILABLE: { label: "Ready for pickup", color: "bg-green-50 text-green-700" },
+  FULFILLED: { label: "Collected", color: "bg-blue-50 text-blue-700" },
+  CANCELLED: { label: "Cancelled", color: "bg-gray-50 text-gray-700" },
+  EXPIRED: { label: "Hold expired", color: "bg-red-50 text-red-700" },
 };
 
 export const SHOW_OPTIONS = [
