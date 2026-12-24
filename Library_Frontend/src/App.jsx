@@ -29,6 +29,7 @@ import AdminLoanPage from "./pages/Admin/Loans/AdminLoanPage";
 import AdminFinePage from "./pages/Admin/Fines/AdminFinePage";
 import AdminReservationPage from "./pages/Admin/Reservations/AdminReservationPage";
 import AdminUserPage from "./pages/Admin/Users/AdminUserPage";
+import AdminSubscriptionPage from "./pages/Admin/Subscriptions/AdminSubscriptionPage";
 
 function App() {
   return (
@@ -68,7 +69,7 @@ function App() {
               <Route path="/admin/fines" element={<AdminFinePage />} />
               <Route
                 path="/admin/subscriptions"
-                element={<ComingSoon title="Subscriptions" />}
+                element={<AdminSubscriptionPage />}
               />
               <Route
                 path="/admin/payments"
