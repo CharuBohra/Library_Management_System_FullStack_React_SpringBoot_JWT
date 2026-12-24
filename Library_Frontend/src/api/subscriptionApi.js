@@ -25,3 +25,8 @@ export const cancelSubscription = async (subscriptionId, reason) => {
   );
   return response.data;
 };
+
+export const getAllSubscriptions = async (params) => {
+  const response = await api.get("/api/subscriptions", { params });
+  return response.data;
+};
