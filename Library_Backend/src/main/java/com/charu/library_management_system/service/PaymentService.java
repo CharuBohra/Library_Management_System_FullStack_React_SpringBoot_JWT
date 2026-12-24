@@ -2,6 +2,7 @@ package com.charu.library_management_system.service;
 
 import com.charu.library_management_system.dto.PaymentDTO;
 import com.charu.library_management_system.dto.requestDTO.PaymentInitiateRequest;
+import com.charu.library_management_system.dto.requestDTO.PaymentSearchRequestDTO;
 import com.charu.library_management_system.dto.requestDTO.PaymentVerifyRequest;
 import com.charu.library_management_system.dto.responseDTO.PageResponseDTO;
 import com.charu.library_management_system.dto.responseDTO.PaymentInitiateResponse;
@@ -18,7 +19,7 @@ public interface PaymentService {
 
     PaymentDTO getMyPayment(Long paymentId);
 
-    PageResponseDTO<PaymentDTO> getAllPayments(Pageable pageable);
+    PageResponseDTO<PaymentDTO> getAllPayments(PaymentSearchRequestDTO paymentSearchRequestDTO);
 
     int expireStalePayments();
 
