@@ -3,6 +3,7 @@ package com.charu.library_management_system.service.implementation;
 import com.charu.library_management_system.dto.PaymentDTO;
 import com.charu.library_management_system.dto.UserDTO;
 import com.charu.library_management_system.dto.requestDTO.PaymentInitiateRequest;
+import com.charu.library_management_system.dto.requestDTO.PaymentSearchRequestDTO;
 import com.charu.library_management_system.dto.requestDTO.PaymentVerifyRequest;
 import com.charu.library_management_system.dto.responseDTO.PageResponseDTO;
 import com.charu.library_management_system.dto.responseDTO.PaymentInitiateResponse;
@@ -31,13 +32,19 @@ import lombok.RequiredArgsConstructor;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -55,6 +62,9 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Value("${app.payments.stale-after-hours}")
     private int staleHours;
+
+    private static final Set<String> ALLOWED_SORT_FIELDS =
+            Set.of("createdAt","amount","completedAt");
 
     @Transactional
     @Override
@@ -193,8 +203,17 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
-    public PageResponseDTO<PaymentDTO> getAllPayments(Pageable pageable) {
-        Page<Payment> paymentsPage = paymentRepository.findAll(pageable);
+    @PreAuthorize("hasRole('ADMIN')")
+    public PageResponseDTO<PaymentDTO> getAllPayments(PaymentSearchRequestDTO paymentSearchRequestDTO) {
+
+        Pageable pageable = createPageable(
+                paymentSearchRequestDTO.getPage(),
+                paymentSearchRequestDTO.getSize(),
+                paymentSearchRequestDTO.getSortBy(),
+                paymentSearchRequestDTO.getSortDirection()
+        );
+
+        Page<Payment> paymentsPage = paymentRepository.searchPayments(paymentSearchRequestDTO.getStatus(),paymentSearchRequestDTO.getType(),paymentSearchRequestDTO.getUserId(),pageable);
 
         List<PaymentDTO> payments = paymentsPage.getContent()
                 .stream()
@@ -235,5 +254,28 @@ public class PaymentServiceImpl implements PaymentService {
             }
         }
         return stale.size();
+    }
+
+    private Pageable createPageable(int page , int size, String sortBy , String sortDirection){
+        page = Math.max(page,0);
+        size = Math.min(size,50);
+        size = Math.max(size,1);
+
+        // Missing sort → newest first (never crash on null)
+        if (sortBy == null || sortBy.isBlank()) {
+            sortBy = "createdAt";
+        }
+        if (sortDirection == null || sortDirection.isBlank()) {
+            sortDirection = "DESC";
+        }
+
+        if(!ALLOWED_SORT_FIELDS.contains(sortBy)){
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid sort field: "+sortBy);
+        }
+
+        Sort sort = sortDirection.equalsIgnoreCase("ASC")
+                ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+
+        return PageRequest.of(page,size,sort);
     }
 }

@@ -16,6 +16,7 @@ public interface PaymentMapper {
     @Mapping(target = "planName" , source = "subscription.planName")
     @Mapping(target = "planCode", source = "subscription.planCode")
     @Mapping(target = "fineId", source = "fine.id")
+    @Mapping(target = "gatewayPaymentSignature", ignore = true)
     PaymentDTO toDTO(Payment payment);
 
     @Mapping(target = "id", source = "id")

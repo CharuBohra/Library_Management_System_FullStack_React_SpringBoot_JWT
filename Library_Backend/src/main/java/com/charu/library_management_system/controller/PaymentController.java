@@ -1,6 +1,7 @@
 package com.charu.library_management_system.controller;
 
 import com.charu.library_management_system.dto.PaymentDTO;
+import com.charu.library_management_system.dto.requestDTO.PaymentSearchRequestDTO;
 import com.charu.library_management_system.dto.requestDTO.PaymentVerifyRequest;
 import com.charu.library_management_system.dto.responseDTO.PageResponseDTO;
 import com.charu.library_management_system.service.PaymentService;
@@ -41,24 +42,10 @@ public class PaymentController {
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<PageResponseDTO<PaymentDTO>> getAllPayments(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int pageSize,
-            @RequestParam(defaultValue = "createdAt") String sortBy,
-            @RequestParam(defaultValue = "DESC") String sortDirection
+           PaymentSearchRequestDTO paymentSearchRequestDTO
     )
     {
-        page = Math.max(page, 0);
-        pageSize = Math.min(Math.max(pageSize, 1), 50);
-        if (!Set.of("createdAt", "amount", "completedAt").contains(sortBy)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid sort field: " + sortBy);
-        }
-        Sort sort = sortDirection.equalsIgnoreCase("DESC")
-                ?Sort.by(sortBy).descending()
-                :Sort.by(sortBy).ascending();
-
-        Pageable pageable = PageRequest.of(page,pageSize,sort);
-
-        PageResponseDTO<PaymentDTO> payments = paymentService.getAllPayments(pageable);
+        PageResponseDTO<PaymentDTO> payments = paymentService.getAllPayments(paymentSearchRequestDTO);
         return ResponseEntity.ok(payments);
     }
 
