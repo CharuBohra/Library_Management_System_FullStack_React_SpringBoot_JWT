@@ -23,13 +23,13 @@ import {
   adminSecondaryItems,
 } from "./pages/Admin/adminNavItems";
 import AdminDashboard from "./pages/Admin/AdminDashboard";
-import ComingSoon from "./pages/ComingSoon";
 import AdminBookPage from "./pages/Admin/Books/AdminBookPage";
 import AdminLoanPage from "./pages/Admin/Loans/AdminLoanPage";
 import AdminFinePage from "./pages/Admin/Fines/AdminFinePage";
 import AdminReservationPage from "./pages/Admin/Reservations/AdminReservationPage";
 import AdminUserPage from "./pages/Admin/Users/AdminUserPage";
 import AdminSubscriptionPage from "./pages/Admin/Subscriptions/AdminSubscriptionPage";
+import AdminPaymentPage from "./pages/Admin/Payments/AdminPaymentPage";
 
 function App() {
   return (
@@ -71,10 +71,7 @@ function App() {
                 path="/admin/subscriptions"
                 element={<AdminSubscriptionPage />}
               />
-              <Route
-                path="/admin/payments"
-                element={<ComingSoon title="Payments" />}
-              />
+              <Route path="/admin/payments" element={<AdminPaymentPage />} />
               <Route path="/admin/users" element={<AdminUserPage />} />
             </Route>
           </Route>
