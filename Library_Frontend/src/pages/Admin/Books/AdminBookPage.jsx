@@ -30,6 +30,7 @@ import { getGenres } from "../../../api/genreApi";
 import BookRow from "./BookRow";
 import BookFormDialog from "./BookFormDialog";
 import ConfirmDialog from "../../components/ConfirmDialog";
+import { BOOK_ACTIONS } from "./bookConfig";
 
 const COLUMNS = [
   { label: "Title", field: "title" },
