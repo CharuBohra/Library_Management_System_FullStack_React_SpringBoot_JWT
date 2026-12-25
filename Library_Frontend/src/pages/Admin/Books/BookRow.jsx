@@ -1,6 +1,7 @@
 import { MoreVert } from "@mui/icons-material";
 import { Button, IconButton, Menu, MenuItem } from "@mui/material";
 import { useState } from "react";
+import { BOOK_ACTIONS } from "./bookConfig";
 const colorCopies = (availableCopies) => {
   if (availableCopies === 0) {
     return { classes: "text-red-600 text-sm" };
@@ -12,13 +13,6 @@ const colorCopies = (availableCopies) => {
     return { classes: "text-gray-600 text-sm" };
   }
   return { classes: "text-gray-600" };
-};
-
-export const BOOK_ACTIONS = {
-  DEACTIVATE: "deactivate",
-  RESTORE: "restore",
-  REPAIR: "repair",
-  WRITE_OFF: "writeOff",
 };
 
 const BookRow = ({ book, busy, onEdit, onAction }) => {

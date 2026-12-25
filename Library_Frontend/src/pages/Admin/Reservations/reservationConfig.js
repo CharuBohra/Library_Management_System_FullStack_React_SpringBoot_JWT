@@ -15,3 +15,9 @@ export const SHOW_OPTIONS = [
     label: info.label,
   })),
 ];
+
+// The codes the row sends up to the page (the page imports these too)
+export const RESERVATION_ACTIONS = {
+  FULFIL: "fulfil",
+  CANCEL: "cancel",
+};
