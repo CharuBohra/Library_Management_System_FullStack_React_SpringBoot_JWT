@@ -8,14 +8,14 @@ import {
   TableSortLabel,
   TextField,
 } from "@mui/material";
-import { SHOW_OPTIONS } from "./reservationConfig";
+import { RESERVATION_ACTIONS, SHOW_OPTIONS } from "./reservationConfig";
 import {
   cancelReservation,
   fulfillReservation,
   getAllReservations,
 } from "../../../api/reservationApi";
 import { getErrorMessage } from "../../../utils/getErrorMessage";
-import ReservationRow, { RESERVATION_ACTIONS } from "./ReservationRow";
+import ReservationRow from "./ReservationRow";
 import { useEffect } from "react";
 import ConfirmDialog from "../../components/ConfirmDialog";
 

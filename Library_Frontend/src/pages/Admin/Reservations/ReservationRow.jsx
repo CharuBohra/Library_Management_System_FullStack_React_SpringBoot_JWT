@@ -1,12 +1,9 @@
 import { Button } from "@mui/material";
 import { formatDate, formatDateTime } from "../../../utils/formatDate";
-import { RESERVATION_STATUS_CONFIG } from "./reservationConfig";
-
-// The codes the row sends up to the page (the page imports these too)
-export const RESERVATION_ACTIONS = {
-  FULFIL: "fulfil",
-  CANCEL: "cancel",
-};
+import {
+  RESERVATION_ACTIONS,
+  RESERVATION_STATUS_CONFIG,
+} from "./reservationConfig";
 
 const ReservationRow = ({ reservation, busy, onAction }) => {
   // Chip label + colour, with a safe fallback for anything unknown

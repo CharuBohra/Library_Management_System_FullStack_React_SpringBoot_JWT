@@ -27,9 +27,10 @@ import {
 } from "../../../api/bookApi";
 import { getErrorMessage } from "../../../utils/getErrorMessage";
 import { getGenres } from "../../../api/genreApi";
-import BookRow, { BOOK_ACTIONS } from "./BookRow";
+import BookRow from "./BookRow";
 import BookFormDialog from "./BookFormDialog";
 import ConfirmDialog from "../../components/ConfirmDialog";
+import { BOOK_ACTIONS } from "./bookConfig";
 
 const COLUMNS = [
   { label: "Title", field: "title" },
