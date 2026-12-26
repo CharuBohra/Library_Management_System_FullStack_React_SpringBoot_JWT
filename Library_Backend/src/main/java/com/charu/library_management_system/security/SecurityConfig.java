@@ -85,6 +85,7 @@ public class SecurityConfig {
                         // Books (search and reading stay open to all logged-in users)
                         .requestMatchers(HttpMethod.POST, "/api/books", "/api/books/create/bulk").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/books/*/damaged-copies/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST,"/api/books/*/restore").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/books/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/books/**").hasRole("ADMIN")
 
