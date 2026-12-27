@@ -34,16 +34,19 @@ public class Genre {
     @Size(max = 500 , message = "description cannot be greater than 500 characters")
     private String description;
 
+    @Builder.Default
     @Min(value = 0, message = "displayOrder cannot be negative")
     private Integer displayOrder =0;
 
     @Column(nullable = false)
+    @Builder.Default
     private boolean active= true;
 
     @ManyToOne
     @JoinColumn(name = "parent_genre_id")
     private Genre parentGenre;
 
+    @Builder.Default
     @OneToMany(mappedBy = "parentGenre")
     private List<Genre> subGenres = new ArrayList<Genre>();
 

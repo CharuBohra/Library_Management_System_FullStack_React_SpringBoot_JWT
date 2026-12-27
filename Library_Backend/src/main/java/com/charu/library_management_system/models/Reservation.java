@@ -46,6 +46,7 @@ public class Reservation {
 
     private Integer queuePosition;
 
+    @Builder.Default
     @Column(nullable = false)
     private Boolean notificationsSent = false;
 

@@ -33,6 +33,7 @@ public class ReservationDTO {
 
     private Boolean isBookAvailable;
 
+    @Builder.Default
     private ReservationStatus status = ReservationStatus.PENDING;
 
     private LocalDateTime reservedAt;

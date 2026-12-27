@@ -64,6 +64,7 @@ public class BookLoanDTO {
 
     private String notes;
 
+    @Builder.Default
     private Boolean isOverdue = false;
 
     @PositiveOrZero(message = "Overdue Days should not be null")
