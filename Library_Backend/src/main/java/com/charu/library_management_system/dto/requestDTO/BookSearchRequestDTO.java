@@ -15,11 +15,15 @@ import lombok.*;
 
     private Boolean includeInactive;
 
+    @Builder.Default
     private Integer page=0;
 
+    @Builder.Default
     private Integer pageSize = 20;
 
+    @Builder.Default
     private String sortBy = "createdAt";
 
+    @Builder.Default
     private String sortDirection = "DESC";
 }

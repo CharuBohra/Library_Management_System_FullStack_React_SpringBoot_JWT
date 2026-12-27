@@ -27,7 +27,9 @@ public class ReservationSearchRequestDTO {
     @Builder.Default
     private Integer size=20;
 
+    @Builder.Default
     private String sortBy = "reservedAt";
 
+    @Builder.Default
     private String sortDirection = "DESC";
 }
