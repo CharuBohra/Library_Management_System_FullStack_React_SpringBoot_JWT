@@ -14,12 +14,12 @@ import {
 export const adminSecondaryItems = [
   {
     title: "Profile",
-    path: "/profile",
+    path: "/admin/profile",
     icon: <Person />,
   },
   {
     title: "Settings",
-    path: "/settings",
+    path: "/admin/settings",
     icon: <Settings />,
   },
 ];

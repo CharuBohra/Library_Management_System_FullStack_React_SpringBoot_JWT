@@ -73,6 +73,8 @@ function App() {
               />
               <Route path="/admin/payments" element={<AdminPaymentPage />} />
               <Route path="/admin/users" element={<AdminUserPage />} />
+              <Route path="/admin/profile" element={<UserProfile />} />
+              <Route path="/admin/settings" element={<Settings />} />
             </Route>
           </Route>
         </Route>
