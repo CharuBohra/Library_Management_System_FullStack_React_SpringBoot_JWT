@@ -21,4 +21,4 @@ COPY --from=build /app/target/library-management-system-0.0.1-SNAPSHOT.jar app.j
 USER app
 
 EXPOSE 8090
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=65", "-XX:+UseSerialGC", "-jar", "app.jar"]
