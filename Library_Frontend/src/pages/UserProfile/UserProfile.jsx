@@ -33,6 +33,8 @@ const UserProfile = () => {
   });
   const requestKey = `${reloadCount}`;
 
+  const isAdmin = user.role === "ADMIN";
+
   const handleLogout = () => {
     logout();
     navigate("/login", { replace: true });
@@ -58,6 +60,7 @@ const UserProfile = () => {
   };
 
   useEffect(() => {
+    if (isAdmin) return;
     let ignore = false;
     const load = async () => {
       try {
@@ -103,7 +106,7 @@ const UserProfile = () => {
     return () => {
       ignore = true;
     };
-  }, [requestKey]);
+  }, [requestKey, isAdmin]);
 
   const loans = result.loans;
   const reservations = result.reservations;
@@ -174,10 +177,8 @@ const UserProfile = () => {
     { label: "Full name", value: user.fullName },
     { label: "Email", value: user.email },
     { label: "Phone", value: user.phone || "Not Provided" },
-    {
-      label: "Current plan",
-      value: getPlanText(),
-    },
+    // Members only: admins have no subscription, and their stats aren't fetched
+    ...(isAdmin ? [] : [{ label: "Current plan", value: getPlanText() }]),
   ];
 
   const renderProfileGrids = () => {
@@ -244,7 +245,7 @@ const UserProfile = () => {
             </div>
           </div>
         </div>
-        {renderProfileGrids()}
+        {!isAdmin && renderProfileGrids()}
         <div className="flex flex-wrap mt-8 gap-6 w-full ">
           <div className="flex flex-col flex-1 min-w-0 basis-96 bg-white rounded-lg shadow-md p-8 gap-5">
             <h2 className="text-2xl font-bold text-gray-900">
