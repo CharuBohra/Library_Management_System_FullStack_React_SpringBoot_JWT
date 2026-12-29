@@ -301,6 +301,54 @@ The frontend needs one variable at **build time**: `VITE_API_URL`, the API's bas
 | `test`    | automated tests                 | H2 in-memory database, dummy secrets, scheduled jobs off                                                                                        |
 | `prod`    | Compose and the live deployment | required URLs with no defaults (start-up **fails fast** if one is missing), `ddl-auto=validate`, Swagger off, quiet logs, health details hidden |
 
+---
+
+## Testing
+
+**126 automated backend tests**, all running on every pull request.
+
+| Layer                 | Tool                                    | Tests | What they prove                                                                                                 |
+| --------------------- | --------------------------------------- | ----: | --------------------------------------------------------------------------------------------------------------- |
+| Service unit tests    | JUnit 5, Mockito, AssertJ               |    62 | business rules: borrowing limits, fines, reservation holds, payments, search paging and sort whitelists         |
+| Security access rules | `@WebMvcTest`, MockMvc, `@WithMockUser` |    31 | every admin endpoint: anonymous → 401, member → 403, admin → 200; members keep access to their own pages        |
+| Request validation    | `@WebMvcTest`, MockMvc                  |    15 | bad input → 400 with the field named, malformed JSON → 400, and the service is never called                     |
+| Repository queries    | `@DataJpaTest` on H2                    |    11 | the real JPQL runs: optional filters, case-insensitive search, filters through relationships, AND/OR precedence |
+| Start-up seeding      | JUnit 5, Mockito                        |     6 | admin, genres and plans are created only when missing, with defaults intact                                     |
+| Application context   | `@SpringBootTest` on H2                 |     1 | the whole application starts with the test profile                                                              |
+
+The frontend has **Vitest** unit tests for form validation logic.
+
+Tests use the `test` profile: an **H2 in-memory database** and dummy secrets, so they need **no MySQL and no `.env`** and run the same on any machine.
+
+```bash
+cd Library_Backend && ./mvnw test        # Windows: .\mvnw.cmd test
+cd Library_Frontend && pnpm test:run
+```
+
+**Found by the tests:** the security tests exposed an admin action missing its URL-level rule (book restore; it was still protected by method security), and a validation test showed the API accepted a blank fine-waive reason that the frontend blocked. Both were fixed, test-first.
+
+---
+
+## CI/CD and deployment
+
+### Continuous integration
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`:
+
+| Job      | Steps                                                                                                 |
+| -------- | ----------------------------------------------------------------------------------------------------- |
+| Backend  | Java 21 (Temurin) → `./mvnw -B test` (all 126 tests on H2)                                            |
+| Frontend | pnpm (version pinned in `package.json`) → `install --frozen-lockfile` → `lint` → `test:run` → `build` |
+
+The jobs run in parallel on fresh machines, with dependency caching, read-only permissions, and cancellation of superseded runs. Branch protection requires both to pass before merging.
+
+### Continuous deployment
+
+```
+pull request → CI green → merge to main ─┬─► Railway: waits for CI, builds
+
+```
+
 ## Background jobs
 
 | Job                 | Schedule     | What it does                                                                                      |
@@ -337,7 +385,7 @@ Gateway failures return **503** with a friendly message. Only `rzp_test_` keys a
 
 - One **feature branch** per change (`feat/…`, `fix/…`, `chore/…`, `docs/…`), merged into `main` through a **pull request**
 - **Conventional commits**: `feat(frontend): …`, `fix(backend): …`, `refactor(…)`, `docs: …`
-- `pnpm lint` must pass before a frontend PR
+- **CI must be green** (backend tests; frontend lint, tests and build) before a PR can merge
 - Secrets stay in `.env` files that are git-ignored
 
 ---
@@ -366,3 +414,7 @@ Gateway failures return **503** with a friendly message. Only `rzp_test_` keys a
 ## Author
 
 **Charu Bohra** – learning and portfolio project.
+
+```
+
+```
