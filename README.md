@@ -188,44 +188,62 @@ Library_Management_System_FullStack_React_SpringBoot_JWT/
 
 ## Getting started
 
-### Prerequisites
-
-- Java 21 and Maven (or IntelliJ IDEA)
-- Node.js (LTS) and pnpm
-- MySQL 8
-- A Razorpay **test** account (only needed to try payments)
-
-### 1. Clone
-
 ```bash
 git clone https://github.com/CharuBohra/Library_Management_System_FullStack_React_SpringBoot_JWT.git
 cd Library_Management_System_FullStack_React_SpringBoot_JWT
 ```
 
-### 2. Database
+### Option A: Docker Compose (recommended)
 
-Create an empty database (Hibernate creates the tables on first run):
+Runs MySQL, the API and the frontend together. You only need **Docker**.
+
+```bash
+cp .env.example .env                                   # credentials for the MySQL container
+cp Library_Backend/.env.example Library_Backend/.env   # app settings: JWT secret, admin account, Razorpay test keys
+docker compose up --build
+```
+
+> On Windows PowerShell, use `Copy-Item` instead of `cp`.
+
+Fill in both `.env` files before the first start (see [Configuration](#configuration)). Then open:
+
+| What   | URL                                     |
+| ------ | --------------------------------------- |
+| App    | <http://localhost:5173>                 |
+| API    | <http://localhost:8090>                 |
+| Health | <http://localhost:8090/actuator/health> |
+
+On first start the API creates the **admin account** (from `ADMIN_EMAIL` / `ADMIN_PASSWORD`), three **genres** and three **subscription plans**, so the app is usable straight away. Data lives in a Docker volume and survives restarts.
+
+| Command                  | Effect                                          |
+| ------------------------ | ----------------------------------------------- |
+| `docker compose up`      | start again without rebuilding                  |
+| `docker compose down`    | stop and remove containers (data is kept)       |
+| `docker compose down -v` | also delete the database volume (a fresh start) |
+
+> Compose runs the API with the `prod` profile, so Swagger UI is off. Use Option B for API exploration.
+
+### Option B: run each part yourself
+
+**Prerequisites:** Java 21, Node.js 22 with pnpm, MySQL 8, and optionally a Razorpay **test** account.
+
+**1. Database:** create an empty database (Hibernate creates the tables on first run):
 
 ```sql
 CREATE DATABASE library_management_system;
 ```
 
-### 3. Backend
-
-Create `Library_Backend/.env` with the values referenced by the `${...}` placeholders in `application.properties`: database connection, JWT secret, Razorpay **test** key id and secret, mail account, and the initial admin account.
-
-> ⚠️ `.env` contains secrets. It is git-ignored: never commit it or share it.
-
-Run the application from IntelliJ, or:
+**2. Backend:**
 
 ```bash
 cd Library_Backend
-./mvnw spring-boot:run
+cp .env.example .env      # fill in your local MySQL user and the other values
+./mvnw spring-boot:run    # Windows: .\mvnw.cmd spring-boot:run
 ```
 
-Check it is up: <http://localhost:8090/actuator/health> → `{"status":"UP"}`
+Check: <http://localhost:8090/actuator/health> → `{"status":"UP"}`. Swagger UI: <http://localhost:8090/swagger-ui.html>
 
-### 4. Frontend
+**3. Frontend:**
 
 ```bash
 cd Library_Frontend
@@ -234,9 +252,54 @@ cp .env.example .env.development   # VITE_API_URL=http://localhost:8090
 pnpm dev
 ```
 
-Open <http://localhost:5173>. Log in with the admin account from `.env` to reach the admin area (`/admin`), or sign up as a member.
+Open <http://localhost:5173>. Log in with the admin account to reach `/admin`, or sign up as a member.
+
+> ⚠️ `.env` files contain secrets. They are git-ignored: never commit or share them. Only the `.env.example` templates (placeholder values) are in the repository.
 
 ---
+
+## Configuration
+
+All settings come from environment variables, with safe local defaults where possible. **Format:** `KEY=value`, no spaces around `=`, no quotes (Docker's env-file rules).
+
+### Application settings (`Library_Backend/.env`)
+
+| Variable                                 | Purpose                                                                 |
+| ---------------------------------------- | ----------------------------------------------------------------------- |
+| `SQL_USERNAME`, `SQL_PASSWORD`           | local MySQL login (Compose overrides these with its own database user)  |
+| `JWT_SECRET`                             | Base64 key (at least 32 random bytes) used to sign login tokens         |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`          | admin account created on first start (only if that email doesn't exist) |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Razorpay **test** keys (`rzp_test_…`) for payments                      |
+| `MAIL_USERNAME`, `MAIL_PASSWORD`         | SMTP account for password-reset emails                                  |
+
+### Docker Compose database (`.env` in the repository root)
+
+| Variable                       | Purpose                                                 |
+| ------------------------------ | ------------------------------------------------------- |
+| `MYSQL_ROOT_PASSWORD`          | root password of the MySQL container                    |
+| `MYSQL_USER`, `MYSQL_PASSWORD` | the app's own database user, created on the first start |
+
+### Deployment settings (set in the hosting platform)
+
+| Variable                 | Purpose                                                           |
+| ------------------------ | ----------------------------------------------------------------- |
+| `SPRING_PROFILES_ACTIVE` | `prod` enables the production profile                             |
+| `SPRING_DATASOURCE_URL`  | JDBC URL of the database                                          |
+| `CORS_ALLOWED_ORIGINS`   | the frontend's exact URL, allowed to call the API                 |
+| `FRONTEND_URL`           | where users return after payment, and the base of reset links     |
+| `BACKEND_PUBLIC_URL`     | the API's public URL, used for Razorpay's callback                |
+| `DDL_AUTO`               | defaults to `validate` in prod; set to `update` only deliberately |
+| `PORT`                   | injected by most hosts; the API listens on it (defaults to 8090)  |
+
+The frontend needs one variable at **build time**: `VITE_API_URL`, the API's base URL (no trailing slash). Anything prefixed `VITE_` is visible in the browser, so it must never hold a secret.
+
+### Profiles
+
+| Profile   | Used for                        | What changes                                                                                                                                    |
+| --------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| (default) | local development               | `localhost` defaults, SQL logging, Swagger UI on                                                                                                |
+| `test`    | automated tests                 | H2 in-memory database, dummy secrets, scheduled jobs off                                                                                        |
+| `prod`    | Compose and the live deployment | required URLs with no defaults (start-up **fails fast** if one is missing), `ddl-auto=validate`, Swagger off, quiet logs, health details hidden |
 
 ## Background jobs
 
