@@ -104,22 +104,28 @@ Every admin list uses the same pattern: server-side search, filters, sorting, pa
 | Frontend              | React 19, Vite, React Router, Material UI, Tailwind CSS, Axios, pnpm                            |
 | Backend               | Java 21, Spring Boot 4.1, Spring Security (JWT), Spring Data JPA / Hibernate 7, Bean Validation |
 | Mapping & boilerplate | MapStruct, Lombok                                                                               |
-| Database              | MySQL 8                                                                                         |
+| Database              | MySQL (8.4 locally via Docker, managed MySQL on Railway); H2 in-memory for tests                |
 | Payments              | Razorpay (test mode, payment links)                                                             |
 | Email                 | Spring Mail (password reset)                                                                    |
-| API docs & ops        | springdoc OpenAPI (Swagger UI), Spring Boot Actuator                                            |
+| API docs & ops        | springdoc OpenAPI (Swagger UI, local only), Spring Boot Actuator (health)                       |
 | Scheduling            | Spring `@Scheduled`                                                                             |
+| Testing               | JUnit 5, Mockito, AssertJ, Spring MockMvc (`@WebMvcTest`), `@DataJpaTest`, Vitest               |
+| Containers            | Docker (multi-stage images, non-root runtime user), Docker Compose (MySQL + API + nginx)        |
+| CI/CD                 | GitHub Actions (backend tests; frontend lint, tests and build) gating deployments               |
+| Hosting               | Vercel (frontend), Railway (API + MySQL)                                                        |
 
 ---
 
 ## Architecture
 
+### Application
+
 ```mermaid
 flowchart LR
-    U[Browser<br/>React + Vite :5173] -- "REST + JWT" --> C[Controllers]
-    subgraph Spring Boot API :8090
-      C --> S[Services<br/>business rules, @Transactional]
-      S --> R[Repositories<br/>Spring Data JPA]
+    U["Browser<br/>React SPA"] -- "REST + JWT" --> C[Controllers]
+    subgraph API["Spring Boot API"]
+      C --> S["Services<br/>business rules, @Transactional, @PreAuthorize"]
+      S --> R["Repositories<br/>Spring Data JPA"]
       J[Scheduled jobs] --> S
       S --> G[RazorpayService]
       S --> M[EmailService]
@@ -130,9 +136,29 @@ flowchart LR
 ```
 
 - **Thin controllers, business logic in services**, data access in repositories.
-- **Security in two layers:** URL rules in `SecurityConfig` plus ownership checks in services (members can only see or change their own data). The frontend route guards are for user experience only.
+- **Security in layers:** URL rules in `SecurityConfig`, `@PreAuthorize` on services, and ownership checks (members can only see or change their own data). Both admin layers are covered by automated tests. The frontend route guards are for user experience only.
 - **Global exception handler** turns domain exceptions into consistent JSON (`message`, `status`) with the right HTTP status (400, 403, 404, 409, 503…).
 - **DTOs everywhere**: entities are never returned directly.
+
+### Deployment
+
+```mermaid
+flowchart LR
+    B["Visitor's browser"] -- "HTTPS" --> V["Vercel CDN<br/>React build"]
+    B -- "HTTPS + JWT" --> API
+    subgraph Railway["Railway project"]
+      API["backend<br/>Spring Boot in Docker<br/>prod profile"] -- "private network" --> DB[("MySQL<br/>persistent volume")]
+    end
+    GH["GitHub: main"] -- "every push / PR" --> CI["GitHub Actions<br/>tests · lint · build"]
+    CI -- "checks pass" --> API
+    GH -- "auto-deploy" --> V
+    API -- "payment links" --> RZ["Razorpay<br/>test mode"]
+```
+
+- The **frontend** is a static build served from Vercel's CDN; the API address is set at build time (`VITE_API_URL`).
+- The **API** runs from the same Dockerfile used locally, with the `prod` profile; Railway deploys a commit on `main` only after the GitHub Actions checks pass, and switches traffic only once `/actuator/health` reports `UP`.
+- **MySQL** is reachable only on Railway's private network, not from the internet.
+- **Secrets** live only in the hosting platforms' environment variables, never in the repository or images.
 
 ---
 
