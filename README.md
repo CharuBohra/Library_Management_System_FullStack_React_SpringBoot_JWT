@@ -1,21 +1,35 @@
 # ZoshBook – Library Management System
 
-A full-stack library management system built as a learning and portfolio project, treated like a production application: clean layering, validation, global error handling, role-based security, background jobs and test-mode payments.
+A full-stack library management system built as a learning and portfolio project, treated like a production application: clean layering, validation, global error handling, role-based security, background jobs, test-mode payments, automated tests, CI, Docker and a live deployment.
 
-**Status (11 Dec 2026):** ~88% complete. The member app runs fully on the live API; the admin area foundation is in place and the admin screens are in progress.
+**Status:** feature-complete and deployed.
+
+## Live demo
+
+**➡️ https://zoshbook-green.vercel.app**
+
+- Sign up as a member to browse the catalogue, manage a wishlist and view plans.
+- The backend runs on a free hosting tier that **sleeps when idle**: the first request after a quiet period can take up to a minute while it wakes up.
+- Payments run in **Razorpay test mode** (no real money). See [Known limitations](#known-limitations) for the current state of the live demo.
 
 ---
 
 ## Contents
 
+- [Live demo](#live-demo)
+- [Screenshots](#screenshots)
 - [Features](#features)
 - [Tech stack](#tech-stack)
 - [Architecture](#architecture)
 - [Repository structure](#repository-structure)
 - [Getting started](#getting-started)
+- [Configuration](#configuration)
+- [Testing](#testing)
+- [CI/CD and deployment](#cicd-and-deployment)
 - [Background jobs](#background-jobs)
 - [Payments (test mode)](#payments-test-mode)
 - [API documentation](#api-documentation)
+- [Key decisions](#key-decisions)
 - [Development workflow](#development-workflow)
 - [Roadmap](#roadmap)
 - [Known limitations](#known-limitations)
@@ -41,14 +55,18 @@ A full-stack library management system built as a learning and portfolio project
 
 ### Administrators
 
-| Area                                                                | Status         |
-| ------------------------------------------------------------------- | -------------- |
-| Admin area with its own menu and route guard                        | ✅ done        |
-| Library overview (active books, available now, active reservations) | ✅ done        |
-| Books management (add, edit, deactivate/restore, damaged copies)    | 🚧 in progress |
-| Loans (search, check out for a member, return with condition)       | ⏳ planned     |
-| Fines (create, waive) and reservations (fulfil)                     | ⏳ planned     |
-| Users, payments, subscriptions (read-only lists)                    | ⏳ planned     |
+Every admin list uses the same pattern: server-side search, filters, sorting, pagination, and clear loading, error and empty states.
+
+| Area          | What an admin can do                                                               |
+| ------------- | ---------------------------------------------------------------------------------- |
+| Dashboard     | Library overview: active books, available now, active reservations                 |
+| Books         | Add, edit, deactivate / restore, repair or write off damaged copies                |
+| Loans         | Search all loans, check out a book for a member, process returns with condition    |
+| Fines         | Search fines, create, waive (a reason is required)                                 |
+| Reservations  | Search the queue, fulfil a held reservation (creates the loan), cancel             |
+| Users         | Search by name or email, filter by role                                            |
+| Subscriptions | List with active / ended filter                                                    |
+| Payments      | List with status and type filters, failure reasons, stale pending payments flagged |
 
 ### Business rules worth knowing
 
