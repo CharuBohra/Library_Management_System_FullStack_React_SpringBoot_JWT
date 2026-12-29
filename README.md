@@ -36,6 +36,26 @@ A full-stack library management system built as a learning and portfolio project
 
 ---
 
+## Screenshots
+
+### Member app
+
+| Browse the catalogue                                                                                                                  | Book details                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| <img src="docs/screenshots/member-catalogue.png" alt="Catalogue with genre and availability filters, search and sorting" width="420"> | <img src="docs/screenshots/member-book-details.png" alt="Book details with availability, borrowing options and reviews" width="420"> |
+
+| Subscription plans                                                                                                              | Wishlist                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/member-subscriptions.png" alt="Basic, Standard and Premium plans with borrowing limits" width="420"> | <img src="docs/screenshots/member-wishlist.png" alt="Wishlist with a saved book and a borrow button" width="420"> |
+
+### Admin area
+
+| Books management                                                                                                                         | Add a book                                                                                              |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/admin-books.png" alt="Admin books table with search, genre filter, status chips and row actions" width="420"> | <img src="docs/screenshots/admin-book-form.png" alt="Add book dialog with required fields" width="420"> |
+
+---
+
 ## Features
 
 ### Members
