@@ -166,22 +166,32 @@ flowchart LR
 
 ```
 Library_Management_System_FullStack_React_SpringBoot_JWT/
-├── Library_Backend/          Spring Boot API (Maven)
-│   └── src/main/java/com/charu/library_management_system/
-│       ├── config/           security, OpenAPI
-│       ├── controller/       REST endpoints
-│       ├── dto/              request / response objects
-│       ├── enums/            statuses and types
-│       ├── events/           payment events
-│       ├── exception/        custom exceptions + global handler
-│       ├── mapper/           MapStruct mappers
-│       ├── models/           JPA entities
-│       ├── repository/       Spring Data repositories
-│       ├── scheduler/        scheduled jobs
-│       ├── security/         JWT filter and helpers
-│       └── service/          interfaces, implementations, gateway (Razorpay)
-├── Library_Frontend/         React app (see its own README)
-└── docs/                     project notes
+├── .github/workflows/ci.yml   CI: backend tests, frontend lint/tests/build
+├── docker-compose.yml         MySQL + API + frontend for local runs
+├── .env.example               credentials for the Compose MySQL (template)
+├── Library_Backend/           Spring Boot API (Maven)
+│   ├── Dockerfile             multi-stage build, non-root runtime
+│   ├── .env.example           app settings template
+│   └── src/
+│       ├── main/java/com/charu/library_management_system/
+│       │   ├── config/        OpenAPI, start-up seeding (admin, genres, plans)
+│       │   ├── controller/    REST endpoints
+│       │   ├── dto/           request / response objects
+│       │   ├── enums/         statuses and types
+│       │   ├── events/        payment events
+│       │   ├── exception/     custom exceptions + global handler
+│       │   ├── mapper/        MapStruct mappers
+│       │   ├── models/        JPA entities
+│       │   ├── repository/    Spring Data repositories
+│       │   ├── scheduler/     scheduled jobs
+│       │   ├── security/      security config, JWT filter and helpers
+│       │   └── service/       interfaces, implementations, gateway (Razorpay)
+│       ├── main/resources/    application.properties, application-prod.properties
+│       └── test/              unit, security, validation and repository tests (+ H2 test profile)
+├── Library_Frontend/          React app
+│   ├── Dockerfile, nginx.conf multi-stage build served by nginx
+│   └── vercel.json            SPA rewrite for Vercel
+└── docs/                      project notes and screenshots
 ```
 
 ---
@@ -381,6 +391,23 @@ Gateway failures return **503** with a friendly message. Only `rzp_test_` keys a
 
 ---
 
+## Key decisions
+
+| Decision                                                          | Why                                                                                                                                                    | Trade-off                                                                    |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| **H2 in-memory database for tests** (a `test` profile)            | tests need no MySQL or secrets, so they run identically on a laptop and in CI, and fast                                                                | H2 isn't MySQL; Testcontainers would be more faithful but needs Docker in CI |
+| **Production profile that fails fast**                            | deployment URLs have no defaults in `prod`, so a missing setting stops start-up with a clear error instead of silently pointing at `localhost`         | every environment must set them explicitly                                   |
+| **Two layers of authorisation** (URL rules + `@PreAuthorize`)     | defence in depth: one forgotten rule doesn't expose an admin action; both are tested                                                                   | rules live in two places and must be kept in step                            |
+| **`ddl-auto=validate` in production**                             | Hibernate checks the schema but never changes a live database                                                                                          | schema changes need a migration tool (Flyway is next on the roadmap)         |
+| **`open-in-view` kept on, deliberately**                          | several read paths map lazy relations outside a transaction; turning it off safely needs read-only transactions first                                  | an open session per request (slightly less efficient)                        |
+| **Seed data only into empty tables**                              | a fresh environment is usable at once (admin, genres, plans), and an admin's later changes are never overwritten                                       | defaults must be maintained in code                                          |
+| **Sort-field whitelist and page-size limits**                     | arbitrary `sortBy` values or huge pages can't be used to probe or overload the API; invalid input gets a 400                                           | new sortable fields must be added deliberately                               |
+| **MySQL kept rather than switching to Postgres for hosting**      | the code is portable (no native queries or MySQL-only functions), but the free MySQL hosting met the need, so migrating would add risk without benefit | tied to hosts that offer MySQL                                               |
+| **Multi-stage Docker images, non-root user, no secrets baked in** | small images, less attack surface, and secrets arrive only at run time                                                                                 | slightly more complex Dockerfiles                                            |
+| **Railway (API + MySQL) and Vercel (frontend)**                   | free tiers that fit the stack: Railway runs the Dockerfile and MySQL together; Vercel serves the SPA from a CDN                                        | free services sleep when idle and block SMTP                                 |
+
+---
+
 ## Development workflow
 
 - One **feature branch** per change (`feat/…`, `fix/…`, `chore/…`, `docs/…`), merged into `main` through a **pull request**
@@ -392,29 +419,50 @@ Gateway failures return **503** with a friendly message. Only `rzp_test_` keys a
 
 ## Roadmap
 
-| Phase                         | Scope                                                               | Target         |
-| ----------------------------- | ------------------------------------------------------------------- | -------------- |
-| ✅ Member app on the live API | all member pages and actions, payments                              | done           |
-| ✅ Backend hardening          | scheduled jobs, reservation holds, payment clean-up, 503 handling   | done           |
-| 🚧 Admin UI                   | books, loans, fines, reservations, read-only lists                  | late Dec 2026  |
-| ⏳ Tests                      | JUnit + Mockito services, controller tests, frontend tests (Vitest) | early Jan 2027 |
-| ⏳ CI and deployment          | GitHub Actions (lint, build, tests), hosting, production config     | mid Jan 2027   |
+**Done**
+
+| Area                 | Highlights                                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------------------- |
+| ✅ Member app        | all member pages and actions on the live API                                                            |
+| ✅ Backend hardening | scheduled jobs, reservation holds, payment clean-up, 503 handling                                       |
+| ✅ Admin area        | books, loans, fines, reservations, users, subscriptions, payments                                       |
+| ✅ Testing           | 126 backend tests: service, security, validation, repository, seeding                                   |
+| ✅ Delivery          | GitHub Actions CI, Docker and Docker Compose, production profile, live deployment on Vercel and Railway |
+
+**Next**
+
+| Item                                                                      | Why                                                  |
+| ------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Flyway database migrations                                                | safe, reviewed schema changes in production          |
+| Reuse pending payment links; evaluate Razorpay Orders + Standard Checkout | fewer gateway calls, and signature-verified payments |
+| Email through an HTTPS email API                                          | password reset on hosts that block SMTP              |
+| Read-only transactions, then `open-in-view=false`                         | fewer hidden queries, clearer data-access boundaries |
+| Frontend component tests (React Testing Library)                          | cover dialogs, forms and table pages                 |
+| Admin pages for genres and subscription plans                             | manage reference data without the API directly       |
+| Repository tests for subscription and reservation searches                | complete the query test coverage                     |
 
 ---
 
 ## Known limitations
 
+**Live demo**
+
+- **Payments:** the Razorpay test account has reached Razorpay's test-mode limit for payment links, so the live demo can't complete new payments at the moment (and so can't start a plan or borrow). Planned: reuse pending payment links, and evaluate Orders + Standard Checkout.
+- **Email:** the free hosting tier blocks outbound SMTP, so password-reset emails can't be sent from the live site. The mail health check is disabled in production for this reason.
+- **Cold starts:** the free backend sleeps when idle; the first request can take up to a minute.
+- **Scheduled jobs** (overdue loans, expiring holds and plans, stale payments) only run while the backend is awake.
+- Vercel **preview** deployments can't call the API (their URLs aren't in the CORS allow-list); only production is wired up.
+
+**Application**
+
 - No Razorpay **webhook** yet: if a member pays and closes the tab before the redirect, the payment is confirmed only by a later check.
-- Cancelling a subscription ends it **immediately** with no refund.
-- Average rating is calculated from the first page of reviews.
+- Cancelling a subscription ends it **immediately**, with no refund.
+- The average rating is calculated from the first page of reviews.
 - The overdue job loads related rows per loan (N+1); a bulk update is planned.
+- No database migration tool yet: production uses `ddl-auto=validate`, so schema changes need care until Flyway is added.
 
 ---
 
 ## Author
 
 **Charu Bohra** – learning and portfolio project.
-
-```
-
-```
