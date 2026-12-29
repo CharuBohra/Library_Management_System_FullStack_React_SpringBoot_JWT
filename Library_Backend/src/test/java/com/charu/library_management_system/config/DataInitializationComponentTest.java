@@ -2,8 +2,10 @@ package com.charu.library_management_system.config;
 
 import com.charu.library_management_system.enums.UserRole;
 import com.charu.library_management_system.models.Genre;
+import com.charu.library_management_system.models.SubscriptionPlan;
 import com.charu.library_management_system.models.User;
 import com.charu.library_management_system.repository.GenreRepository;
+import com.charu.library_management_system.repository.SubscriptionPlanRepository;
 import com.charu.library_management_system.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -33,10 +36,12 @@ class DataInitializationComponentTest {
     @Mock private UserRepository userRepository;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private GenreRepository genreRepository;
+    @Mock private SubscriptionPlanRepository subscriptionPlanRepository;
 
     @InjectMocks private DataInitializationComponent component;
 
     @Captor private ArgumentCaptor<List<Genre>> genresCaptor;
+    @Captor private ArgumentCaptor<List<SubscriptionPlan>> plansCaptor;
     @Captor private ArgumentCaptor<User> userCaptor;
 
     @BeforeEach
@@ -73,6 +78,41 @@ class DataInitializationComponentTest {
         component.run();
 
         verify(genreRepository, never()).saveAll(any());
+    }
+
+    // ---------- Subscription plans ----------
+
+    @Test
+    void emptyPlanTable_seedsThreeActivePlans() throws Exception {
+        when(userRepository.existsByEmail(ADMIN_EMAIL)).thenReturn(true);
+        when(genreRepository.count()).thenReturn(1L);
+        when(subscriptionPlanRepository.count()).thenReturn(0L);             // ← the case under test
+
+        component.run();
+
+        verify(subscriptionPlanRepository).saveAll(plansCaptor.capture());
+        List<SubscriptionPlan> saved = plansCaptor.getValue();
+
+        assertThat(saved)
+                .extracting(SubscriptionPlan::getPlanCode)
+                .containsExactly("BASIC", "STANDARD", "PREMIUM");
+        assertThat(saved).allMatch(SubscriptionPlan::getActive);             // @Builder.Default → true
+        assertThat(saved).extracting(SubscriptionPlan::getCurrency).containsOnly("INR");
+        assertThat(saved).allMatch(p -> p.getPrice().compareTo(BigDecimal.ZERO) > 0);
+        assertThat(saved).allMatch(p -> p.getMaxBooksAllowed() > 0
+                && p.getMaxDaysPerBook() > 0
+                && p.getDurationDays() > 0);
+    }
+
+    @Test
+    void existingPlans_seedsNothing() throws Exception {
+        when(userRepository.existsByEmail(ADMIN_EMAIL)).thenReturn(true);
+        when(genreRepository.count()).thenReturn(1L);
+        when(subscriptionPlanRepository.count()).thenReturn(3L);
+
+        component.run();
+
+        verify(subscriptionPlanRepository, never()).saveAll(any());
     }
 
     // ---------- Admin user ----------
